@@ -61,6 +61,12 @@ try {
     if (Test-Path $earthMap) {
         Copy-Item $earthMap "$DistDir\Earth_Giant_2x_TurboNet.Civ5Map" -Force
     }
+    $uiSrc = Join-Path $RepoRoot "assets\ui"
+    if (Test-Path $uiSrc) {
+        $uiDst = Join-Path $DistDir "ui"
+        if (Test-Path $uiDst) { Remove-Item -Recurse -Force $uiDst }
+        Copy-Item -Recurse -Force $uiSrc $uiDst
+    }
 
     if (-not $SkipGameCore) {
         Write-Host "`n[build-all] Building optimized CvGameCore_Expansion2.dll (VC9)..." -ForegroundColor Cyan

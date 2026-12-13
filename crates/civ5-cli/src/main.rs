@@ -2,9 +2,11 @@
 
 mod map_scaler;
 
-use civ5_protocol::{CrashReport, LogEntry, RecoveryManifest, TurboNetConfig, TurnTimingRecord};
+use civ5_protocol::{
+    CrashReport, HostPresetConfig, LogEntry, RecoveryManifest, TurboNetConfig, TurnTimingRecord,
+};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const DEFAULT_STEAM_CIV5: &str =
@@ -12,6 +14,14 @@ const DEFAULT_STEAM_CIV5: &str =
 const PROXY_DLL_NAME: &str = "msimg32.dll";
 const LEGACY_PROXY_DLL_NAME: &str = "version.dll";
 const GAMECORE_REL: &str = r"Assets\DLC\Expansion2\CvGameCore_Expansion2.dll";
+const HOST_PRESET_LUA_REL: &str = r"Assets\UI\FrontEnd\Multiplayer\TurboNetHostPreset.lua";
+const MP_UI_FILES: &[&str] = &[
+    r"FrontEnd\Multiplayer\StagingRoom.lua",
+    r"FrontEnd\Multiplayer\StagingRoom.xml",
+    r"FrontEnd\Multiplayer\GameSetup\MPGameSetupScreen.lua",
+    r"FrontEnd\Multiplayer\GameSetup\MPGameSetupScreen.xml",
+    r"FrontEnd\Multiplayer\GameSetup\MPGameOptions.lua",
+];
 
 fn detect_game_dir(override_dir: Option<&str>) -> PathBuf {
     if let Some(d) = override_dir {
@@ -54,7 +64,9 @@ fn print_usage() {
            status        [--game-dir PATH]\n\
            install       [--game-dir PATH] [--dist-dir PATH] [--force-config]\n\
            uninstall     [--game-dir PATH]\n\
-           host          --room CODE --relay HOST:PORT [--player NAME] [--password PASS] [--game-dir PATH] [--launch]\n\
+           host          [--room CODE --relay HOST:PORT] [--player NAME] [--password PASS]\n\
+                         [--preset earth2x-43|off] [--ai-slots N] [--open-slots N] [--city-states N]\n\
+                         [--map FILE] [--no-auto-apply] [--game-dir PATH] [--launch]\n\
            join          --room CODE --relay HOST:PORT [--player NAME] [--password PASS] [--game-dir PATH] [--launch]\n\
            analyze-crash [--log-dir PATH] [--game-dir PATH]\n\
            perf-report   [--log-dir PATH] [--game-dir PATH]\n\
@@ -71,6 +83,10 @@ fn cmd_status(args: &[String]) {
     let cfg_path = game_dir.join("civ5-turbonet.toml");
     let gamecore = game_dir.join(GAMECORE_REL);
     let backup = game_dir.join("Civ5TurboNetBackups").join("CvGameCore_Expansion2.vanilla.dll");
+    let preset_lua = game_dir.join(HOST_PRESET_LUA_REL);
+    let ui_backup_ok = MP_UI_FILES
+        .iter()
+        .all(|rel| game_dir.join("Civ5TurboNetBackups").join("ui").join(rel).exists());
 
     println!("=== Civ5TurboNet Status ===");
     println!("Game directory:     {}", game_dir.display());
@@ -79,6 +95,11 @@ fn cmd_status(args: &[String]) {
     println!("Config file:        {}", if cfg_path.exists() { "PRESENT" } else { "missing (defaults active)" });
     println!("GameCore Exp2 DLL:  {}", if gamecore.exists() { "FOUND" } else { "MISSING" });
     println!("Vanilla DLL backup: {}", if backup.exists() { "SAFE BACKUP PRESENT" } else { "none yet" });
+    println!(
+        "MP Auto-Fill UI:    {} (vanilla UI backup: {})",
+        if preset_lua.exists() { "INSTALLED" } else { "not installed" },
+        if ui_backup_ok { "SAFE BACKUP PRESENT" } else { "none yet" }
+    );
 
     if cfg_path.exists() {
         let (cfg, err) = TurboNetConfig::load_or_default(&cfg_path);
@@ -112,8 +133,89 @@ fn cmd_status(args: &[String]) {
                 cfg.engine_limits.unlock_large_maps,
                 cfg.engine_limits.unlock_43_major_civs
             );
+            println!(
+                "Host MP preset:     preset='{}', auto_apply={}, total={}, ai={}, open={}, cs={}, map='{}'",
+                cfg.host_preset.preset_name,
+                cfg.host_preset.auto_apply,
+                cfg.host_preset.total_major_slots(),
+                cfg.host_preset.ai_slots,
+                cfg.host_preset.open_human_slots,
+                cfg.host_preset.city_states,
+                cfg.host_preset.map_file
+            );
         }
     }
+}
+
+fn write_host_preset_lua(game_dir: &Path, preset: &HostPresetConfig) -> Result<(), String> {
+    let dst = game_dir.join(HOST_PRESET_LUA_REL);
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed creating {}: {e}", parent.display()))?;
+    }
+    std::fs::write(&dst, preset.to_lua_module())
+        .map_err(|e| format!("Failed writing {}: {e}", dst.display()))
+}
+
+fn install_mp_ui_overlays(game_dir: &Path, dist_dir: &Path) -> Result<usize, String> {
+    let ui_src = if dist_dir.join("ui").exists() {
+        Some(dist_dir.join("ui"))
+    } else if PathBuf::from("assets").join("ui").exists() {
+        Some(PathBuf::from("assets").join("ui"))
+    } else {
+        None
+    };
+
+    let Some(src_root) = ui_src else {
+        return Ok(0);
+    };
+
+    let mut installed = 0usize;
+    let backup_root = game_dir.join("Civ5TurboNetBackups").join("ui");
+    for rel in MP_UI_FILES {
+        let src = src_root.join(rel);
+        if !src.exists() {
+            continue;
+        }
+        let dst = game_dir.join("Assets").join("UI").join(rel);
+        let backup = backup_root.join(rel);
+        if dst.exists() && !backup.exists() {
+            if let Some(p) = backup.parent() {
+                std::fs::create_dir_all(p)
+                    .map_err(|e| format!("Failed creating UI backup dir {}: {e}", p.display()))?;
+            }
+            std::fs::copy(&dst, &backup)
+                .map_err(|e| format!("Failed backing up vanilla UI {}: {e}", dst.display()))?;
+        }
+        if let Some(p) = dst.parent() {
+            std::fs::create_dir_all(p)
+                .map_err(|e| format!("Failed creating UI dir {}: {e}", p.display()))?;
+        }
+        std::fs::copy(&src, &dst)
+            .map_err(|e| format!("Failed installing UI overlay {}: {e}", dst.display()))?;
+        installed += 1;
+    }
+    Ok(installed)
+}
+
+fn restore_mp_ui_overlays(game_dir: &Path) -> Result<usize, String> {
+    let backup_root = game_dir.join("Civ5TurboNetBackups").join("ui");
+    let mut restored = 0usize;
+    for rel in MP_UI_FILES {
+        let backup = backup_root.join(rel);
+        let dst = game_dir.join("Assets").join("UI").join(rel);
+        if backup.exists() {
+            std::fs::copy(&backup, &dst)
+                .map_err(|e| format!("Failed restoring vanilla UI {}: {e}", dst.display()))?;
+            restored += 1;
+        }
+    }
+    let preset_lua = game_dir.join(HOST_PRESET_LUA_REL);
+    if preset_lua.exists() {
+        std::fs::remove_file(&preset_lua)
+            .map_err(|e| format!("Failed removing {}: {e}", preset_lua.display()))?;
+    }
+    Ok(restored)
 }
 
 fn cmd_install(args: &[String]) -> Result<(), String> {
@@ -199,12 +301,24 @@ fn cmd_install(args: &[String]) -> Result<(), String> {
     }
 
     let cfg_dst = game_dir.join("civ5-turbonet.toml");
-    if !cfg_dst.exists() || force_cfg {
+    let active_cfg = if !cfg_dst.exists() || force_cfg {
         let cfg = TurboNetConfig::default();
         cfg.save(&cfg_dst)?;
         println!("[install] Wrote default config -> {}", cfg_dst.display());
+        cfg
     } else {
         println!("[install] Preserved existing config -> {}", cfg_dst.display());
+        TurboNetConfig::load_or_default(&cfg_dst).0
+    };
+
+    // Install Multiplayer Auto-Fill & 43-Civ Staging Room UI overlays (with pristine vanilla backup)
+    let ui_count = install_mp_ui_overlays(&game_dir, &dist_dir)?;
+    if ui_count > 0 {
+        write_host_preset_lua(&game_dir, &active_cfg.host_preset)?;
+        println!(
+            "[install] Installed {ui_count} MP Auto-Fill UI files + {} (vanilla UI backed up)",
+            HOST_PRESET_LUA_REL
+        );
     }
 
     Ok(())
@@ -229,28 +343,154 @@ fn cmd_uninstall(args: &[String]) -> Result<(), String> {
             .map_err(|e| format!("Failed restoring vanilla GameCore DLL: {e}"))?;
         println!("[uninstall] Restored pristine vanilla CvGameCore_Expansion2.dll");
     }
+
+    let restored_ui = restore_mp_ui_overlays(&game_dir)?;
+    if restored_ui > 0 {
+        println!("[uninstall] Restored {restored_ui} pristine vanilla Multiplayer UI files & removed TurboNetHostPreset.lua");
+    }
     Ok(())
+}
+
+fn apply_host_preset_args(preset: &mut HostPresetConfig, args: &[String]) -> Result<bool, String> {
+    let preset_arg = find_arg(args, "--preset");
+    let ai_arg = find_arg(args, "--ai-slots");
+    let open_arg = find_arg(args, "--open-slots");
+    let cs_arg = find_arg(args, "--city-states");
+    let map_arg = find_arg(args, "--map");
+    let no_auto = has_flag(args, "--no-auto-apply");
+
+    let touched = preset_arg.is_some()
+        || ai_arg.is_some()
+        || open_arg.is_some()
+        || cs_arg.is_some()
+        || map_arg.is_some()
+        || no_auto;
+    if !touched {
+        return Ok(false);
+    }
+
+    let mut applied_earth43 = false;
+    if let Some(ref name) = preset_arg {
+        match name.to_ascii_lowercase().as_str() {
+            "earth2x-43" | "earth2x" | "43" => {
+                preset.preset_name = "earth2x-43".to_string();
+                preset.map_file = "Earth_Giant_2x_TurboNet.Civ5Map".to_string();
+                preset.open_human_slots = 0;
+                preset.ai_slots = HostPresetConfig::MAX_MAJOR_CIVS - 1;
+                preset.city_states = HostPresetConfig::MAX_CITY_STATES;
+                preset.auto_apply = true;
+                applied_earth43 = true;
+            }
+            "off" | "none" | "default" => {
+                preset.auto_apply = false;
+            }
+            other => {
+                preset.preset_name = other.to_string();
+                preset.auto_apply = true;
+            }
+        }
+    }
+
+    if let Some(open_s) = open_arg {
+        let open = open_s
+            .parse::<u32>()
+            .map_err(|_| format!("invalid --open-slots '{open_s}'"))?;
+        preset.open_human_slots = open.min(HostPresetConfig::MAX_MAJOR_CIVS - 1);
+        preset.auto_apply = true;
+        // If user asked for `--preset earth2x-43 --open-slots N` without explicit `--ai-slots`,
+        // automatically keep total at 43 (1 host + N open + remaining AI).
+        if applied_earth43 && ai_arg.is_none() {
+            preset.ai_slots =
+                (HostPresetConfig::MAX_MAJOR_CIVS - 1).saturating_sub(preset.open_human_slots);
+        }
+    }
+
+    if let Some(ai_s) = ai_arg {
+        let ai = ai_s
+            .parse::<u32>()
+            .map_err(|_| format!("invalid --ai-slots '{ai_s}'"))?;
+        let max_ai = (HostPresetConfig::MAX_MAJOR_CIVS - 1).saturating_sub(preset.open_human_slots);
+        preset.ai_slots = ai.min(max_ai);
+        if preset_arg.is_none() {
+            preset.preset_name = "custom".to_string();
+        }
+        preset.auto_apply = true;
+    }
+
+    if let Some(cs_s) = cs_arg {
+        let cs = cs_s
+            .parse::<u32>()
+            .map_err(|_| format!("invalid --city-states '{cs_s}'"))?;
+        preset.city_states = cs.min(HostPresetConfig::MAX_CITY_STATES);
+        preset.auto_apply = true;
+    }
+
+    if let Some(m) = map_arg {
+        preset.map_file = m;
+        preset.auto_apply = true;
+    }
+
+    if no_auto {
+        preset.auto_apply = false;
+    }
+
+    Ok(true)
 }
 
 fn cmd_configure_mp(args: &[String], role: &str) -> Result<(), String> {
     let game_dir = detect_game_dir(find_arg(args, "--game-dir").as_deref());
-    let room = find_arg(args, "--room").ok_or("Missing required --room CODE")?;
-    let relay = find_arg(args, "--relay").ok_or("Missing required --relay HOST:PORT")?;
+    let room_opt = find_arg(args, "--room");
+    let relay_opt = find_arg(args, "--relay");
     let player = find_arg(args, "--player").unwrap_or_else(|| role.to_string());
     let password = find_arg(args, "--password").unwrap_or_default();
 
     let cfg_path = game_dir.join("civ5-turbonet.toml");
     let (mut cfg, _) = TurboNetConfig::load_or_default(&cfg_path);
-    cfg.multiplayer.enabled = true;
-    cfg.multiplayer.room_code = room.clone();
-    cfg.multiplayer.relay_addr = relay.clone();
-    cfg.multiplayer.player_name = player.clone();
-    cfg.multiplayer.room_password = password;
+
+    let preset_updated = if role == "host" {
+        apply_host_preset_args(&mut cfg.host_preset, args)?
+    } else {
+        false
+    };
+
+    let configure_tunnel = room_opt.is_some() || relay_opt.is_some() || role == "join";
+    if configure_tunnel {
+        let room = room_opt.ok_or("Missing required --room CODE")?;
+        let relay = relay_opt.ok_or("Missing required --relay HOST:PORT")?;
+        cfg.multiplayer.enabled = true;
+        cfg.multiplayer.room_code = room.clone();
+        cfg.multiplayer.relay_addr = relay.clone();
+        cfg.multiplayer.player_name = player.clone();
+        cfg.multiplayer.room_password = password;
+        println!(
+            "[{role}] Configured LAN-over-Internet: room='{room}' relay='{relay}' player='{player}'"
+        );
+    } else if !preset_updated {
+        return Err(
+            "Missing required --room CODE --relay HOST:PORT (or host preset flags like --preset earth2x-43 / --ai-slots N / --city-states N)"
+                .into(),
+        );
+    }
+
     cfg.save(&cfg_path)?;
 
-    println!(
-        "[{role}] Configured LAN-over-Internet: room='{room}' relay='{relay}' player='{player}'"
-    );
+    if role == "host" {
+        if game_dir.join("Assets").join("UI").exists() {
+            write_host_preset_lua(&game_dir, &cfg.host_preset)?;
+        }
+        if preset_updated {
+            println!(
+                "[host] Configured host preset '{}': auto_apply={}, total={} Major Civs (1 Host + {} Open + {} AI), {} City-States, map='{}'",
+                cfg.host_preset.preset_name,
+                cfg.host_preset.auto_apply,
+                cfg.host_preset.total_major_slots(),
+                cfg.host_preset.open_human_slots,
+                cfg.host_preset.ai_slots,
+                cfg.host_preset.city_states,
+                cfg.host_preset.map_file
+            );
+        }
+    }
     println!("[{role}] Next: Open Civ 5 -> Multiplayer -> Local Network (LAN).");
 
     if has_flag(args, "--launch") {
@@ -572,5 +812,89 @@ fn main() {
     if let Err(e) = res {
         eprintln!("Error: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn host_preset_earth2x_43_and_open_slots() {
+        let mut p = HostPresetConfig::default();
+        let touched = apply_host_preset_args(
+            &mut p,
+            &s(&["--preset", "earth2x-43", "--open-slots", "2"]),
+        )
+        .unwrap();
+        assert!(touched);
+        assert!(p.auto_apply);
+        assert_eq!(p.preset_name, "earth2x-43");
+        assert_eq!(p.open_human_slots, 2);
+        assert_eq!(p.ai_slots, 40);
+        assert_eq!(p.total_major_slots(), 43);
+        assert_eq!(p.city_states, 20);
+        assert_eq!(p.map_file, "Earth_Giant_2x_TurboNet.Civ5Map");
+    }
+
+    #[test]
+    fn host_preset_custom_ai_and_cs_clamping() {
+        let mut p = HostPresetConfig::default();
+        let touched = apply_host_preset_args(
+            &mut p,
+            &s(&["--ai-slots", "99", "--city-states", "99"]),
+        )
+        .unwrap();
+        assert!(touched);
+        assert!(p.auto_apply);
+        assert_eq!(p.ai_slots, 42);
+        assert_eq!(p.city_states, 20);
+        assert_eq!(p.total_major_slots(), 43);
+    }
+
+    #[test]
+    fn ui_overlay_backup_and_restore_roundtrip() {
+        let tmp = std::env::temp_dir().join("civ5_turbonet_ui_roundtrip_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        let game = tmp.join("game");
+        let dist = tmp.join("dist");
+
+        for rel in MP_UI_FILES {
+            let vanilla_dst = game.join("Assets").join("UI").join(rel);
+            std::fs::create_dir_all(vanilla_dst.parent().unwrap()).unwrap();
+            std::fs::write(&vanilla_dst, format!("VANILLA:{rel}")).unwrap();
+
+            let mod_src = dist.join("ui").join(rel);
+            std::fs::create_dir_all(mod_src.parent().unwrap()).unwrap();
+            std::fs::write(&mod_src, format!("TURBONET:{rel}")).unwrap();
+        }
+
+        let installed = install_mp_ui_overlays(&game, &dist).unwrap();
+        assert_eq!(installed, MP_UI_FILES.len());
+        write_host_preset_lua(&game, &HostPresetConfig::default()).unwrap();
+        assert!(game.join(HOST_PRESET_LUA_REL).exists());
+
+        for rel in MP_UI_FILES {
+            let content = std::fs::read_to_string(game.join("Assets").join("UI").join(rel)).unwrap();
+            assert_eq!(content, format!("TURBONET:{rel}"));
+        }
+
+        // Second install must preserve pristine vanilla backup
+        let _ = install_mp_ui_overlays(&game, &dist).unwrap();
+
+        let restored = restore_mp_ui_overlays(&game).unwrap();
+        assert_eq!(restored, MP_UI_FILES.len());
+        assert!(!game.join(HOST_PRESET_LUA_REL).exists());
+
+        for rel in MP_UI_FILES {
+            let content = std::fs::read_to_string(game.join("Assets").join("UI").join(rel)).unwrap();
+            assert_eq!(content, format!("VANILLA:{rel}"));
+        }
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

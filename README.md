@@ -38,8 +38,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-all.ps1
 # 3. Start the LAN-over-Internet relay server (on host machine or VPS)
 .\dist\civ5-relay.exe --bind 0.0.0.0:27055 --status 127.0.0.1:27056
 
-# 4. Configure Host & Clients, then use Civ 5 -> Multiplayer -> Local Network (LAN)
-.\dist\civ5-cli.exe host --room PANGAEA-1 --relay <RELAY_IP>:27055 --player Host --launch
+# 4. Configure Host & Clients (with optional one-click 43-civ 2x Earth preset), then use Civ 5 -> Multiplayer -> Local Network (LAN)
+.\dist\civ5-cli.exe host --room PANGAEA-1 --relay <RELAY_IP>:27055 --player Host --preset earth2x-43 --open-slots 1 --launch
 .\dist\civ5-cli.exe join --room PANGAEA-1 --relay <RELAY_IP>:27055 --player Friend1 --launch
 
 # 5. Diagnose crashes or late-game bottlenecks

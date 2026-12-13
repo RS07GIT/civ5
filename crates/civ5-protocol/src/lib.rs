@@ -4,7 +4,7 @@ pub mod telemetry;
 pub mod virtual_ip;
 pub mod wire;
 
-pub use config::TurboNetConfig;
+pub use config::{HostPresetConfig, TurboNetConfig};
 pub use dedup::SeqDeduplicator;
 pub use telemetry::{
     CrashReport, GameStateSnapshot, LogEntry, MemorySnapshot, RecoveryManifest, RegisterSnapshot,

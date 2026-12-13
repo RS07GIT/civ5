@@ -29,18 +29,26 @@ Check live connected rooms & peers at `http://127.0.0.1:27056/status`.
 ```
 
 ### 3. Configure Room & Launch
-**Host:**
+**Host (with optional one-click 43-Civ 2× Giant Earth preset):**
 ```powershell
-.\dist\civ5-cli.exe host --room FRIDAY-CIV --relay 203.0.113.10:27055 --player HostName --password optionalpass --launch
+# Auto-apply 2x Giant Earth, 43 Major Civs (1 Host + 1 Open friend slot + 41 AI), 20 City-States:
+.\dist\civ5-cli.exe host --room FRIDAY-CIV --relay 203.0.113.10:27055 --player HostName --preset earth2x-43 --open-slots 1 --launch
+
+# Or customize AI / open / City-State counts directly:
+.\dist\civ5-cli.exe host --room FRIDAY-CIV --relay 203.0.113.10:27055 --player HostName --ai-slots 40 --open-slots 2 --city-states 20 --launch
 ```
 **Other Players:**
 ```powershell
 .\dist\civ5-cli.exe join --room FRIDAY-CIV --relay 203.0.113.10:27055 --player Player2 --password optionalpass --launch
 ```
 
-### 4. In-Game
-- **Host**: Multiplayer -> **Local Network** -> **Host Game** (set up match & turn timer).
-- **Clients**: Multiplayer -> **Local Network** -> the Host's game appears in the LAN Games list -> **Join**.
+### 4. In-Game (One-Click 43-Civ Auto-Fill)
+- **Host**: Multiplayer → **Local Network** → **Host Game**:
+  - Click **`2x Earth (43 Civs)`** (or adjust the **Major Civs: 2–43** slider), or let `--preset earth2x-43` apply automatically.
+  - Inside the **Staging Room**:
+    - Click **`Fill 43 AI`** to populate all remaining open slots up to 43 Major Civs with AI (connected human friends stay untouched) and set City-States to 20.
+    - Left-click **`+Open Slot`** to open an AI slot at the top of the list for a friend to join (right-click to reset all AI slots back to Open).
+- **Clients**: Multiplayer → **Local Network** → the Host's game appears in the LAN Games list → **Join**.
 
 ## Crash & Desync Recovery
 

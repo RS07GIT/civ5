@@ -95,3 +95,17 @@ enabled = true
 unlock_large_maps = true
 # Raise EXE 22-major-civ loop bounds (0x16 -> 0x2b = 43) to match GameCore DLL (43 major + 20 CS + 1 Barb = 64)
 unlock_43_major_civs = true
+
+[host_preset]
+# Preset label shown in Multiplayer Setup / Staging Room ("earth2x-43", "custom")
+preset_name = "earth2x-43"
+# When true, MP Setup & Staging Room automatically apply this preset on entry (set via `civ5-cli host --preset earth2x-43`)
+auto_apply = false
+# Number of AI major civ slots to populate (42 AI + 1 host = 43 Major Civs)
+ai_slots = 42
+# Extra open human slots to leave empty for friends joining (0..42; 1 + open_human_slots + ai_slots <= 43)
+open_human_slots = 0
+# Number of City-States (0..20 for the 43-civ DLL)
+city_states = 20
+# Map filename to auto-select with the preset
+map_file = "Earth_Giant_2x_TurboNet.Civ5Map"
