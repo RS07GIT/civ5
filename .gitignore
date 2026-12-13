@@ -1,0 +1,23 @@
+# Build artifacts
+/target/
+/dist/
+/build/
+/gamecore/work/
+/gamecore/build/
+*.obj
+
+# Downloaded local toolchains (reproducible via gamecore/scripts/setup-vc9.ps1)
+/.toolchains/
+
+# Runtime logs, crash dumps, local backups
+/logs/
+/backups/
+*.dmp
+*.pdb
+*.log
+*.jsonl
+civ5-turbonet.toml
+
+# Large binary RE snapshot (keep decompiled C & report tracked)
+re/CivilizationV_DX11/*.rea-snapshot
+re/CivilizationV_DX11/evidence-bundle.json

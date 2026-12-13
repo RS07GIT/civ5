@@ -1,0 +1,97 @@
+# Civ5TurboNet Configuration
+# Place this file as `civ5-turbonet.toml` next to `CivilizationV_DX11.exe`
+# (or let `civ5-cli install` / `civ5-cli host` / `civ5-cli join` manage it automatically).
+
+[general]
+enabled = true
+# Directory for logs and crash dumps (relative to game directory or absolute path)
+log_dir = "Civ5TurboNetLogs"
+# Log level: "trace", "debug", "info", "warn", "error"
+log_level = "info"
+# Write machine-readable JSONL log alongside human-readable .log
+structured_jsonl = true
+
+[crash_guard]
+enabled = true
+# Capture full Windows minidump (.dmp) on unhandled exception
+write_minidump = true
+# Include indirect memory & data segments for rich post-mortem debugging
+rich_minidump = true
+# Capture live stack trace + registers + memory stats + last game state (.txt & .json)
+write_crash_report = true
+# Watchdog threshold in milliseconds for logging main-thread / AI turn stalls
+stall_watchdog_ms = 5000
+# Automatically write a multiplayer recovery manifest on crash or unexpected exit
+write_recovery_manifest = true
+
+[performance]
+enabled = true
+# Raise Windows multimedia timer resolution to 1ms during gameplay (cleanly restored on exit)
+high_res_timer = true
+# Enable Windows Low-Fragmentation Heap (LFH) on CRT/process heaps to reduce late-game fragmentation
+enable_lfh = true
+# Warn in logs when 32-bit virtual address space exceeds this threshold (MB, out of 4096 MB LAA)
+memory_warn_mb = 3100
+# Log per-turn and per-AI-subsystem timing breakdowns from CvGameCore_Expansion2.dll
+profile_ai_turns = true
+# Threshold (ms) above which an AI player turn or subsystem triggers a slow-turn warning
+slow_turn_warn_ms = 750
+
+[multiplayer]
+# Enable LAN-over-Internet tunneling (game uses native LAN Multiplayer; traffic tunnels reliably over Internet)
+enabled = false
+# Mode: "relay" (all traffic through civ5-relay, zero port forwarding needed) or "direct_with_relay_fallback"
+mode = "relay"
+# Relay server address (host:port) — run `civ5-relay` on a VPS or host machine
+relay_addr = "127.0.0.1:27055"
+# Shared room code (all players in the match use the same room code)
+room_code = "CIV5-DEFAULT"
+# Optional room password (leave empty for open room)
+room_password = ""
+# Player display label for telemetry & relay status
+player_name = "Player"
+# Fix Windows SIO_UDP_CONNRESET (10054) bug that causes 5s stalls and spurious peer drops in Civ 5
+fix_udp_connreset = true
+# Redundant transmission count for small critical control/sync packets (1 = off, 2 = send twice with seq dedup)
+critical_packet_redundancy = 2
+# Maximum packet size (bytes) treated as critical control/sync traffic for redundant delivery
+critical_packet_max_bytes = 256
+# Heartbeat interval (ms) to keep NAT mappings & relay sessions alive
+heartbeat_interval_ms = 1000
+# Reconnect window (ms) to transparently survive transient ISP blips without dropping Civ 5 peers
+reconnect_grace_ms = 15000
+# Log network packet stats summary every N seconds (0 = disabled)
+net_stats_interval_sec = 10
+# Civ 5 LAN discovery UDP port range (verified via CivilizationV_DX11.exe decompilation: 62900..=62999)
+lan_discovery_port_start = 62900
+lan_discovery_port_end = 62999
+
+[camera]
+# Enable extended camera zoom-out, far clip plane expansion, and horizon fog control
+enabled = true
+# Multiplier for maximum camera zoom-out altitude (1.0 = vanilla, 3.0 = 3x altitude, max 8.0)
+max_zoom_multiplier = 3.0
+# Minimum zoom-in level (vanilla = 11.0; lower values allow closer zoom-in, e.g. 6.0)
+min_zoom_level = 11.0
+# Far clip plane multiplier (vanilla = 4000.0; 4.0 = 16000.0 to prevent horizon clipping when zoomed out)
+far_clip_multiplier = 4.0
+# Disable atmospheric horizon fog washout so zoomed-out continents remain crisp and readable
+disable_horizon_fog = true
+
+[ultrawide]
+# Enable native Hor+ ultrawide (21:9, 32:9) FOV and edge-to-edge diplomacy leaderheads
+enabled = true
+# Preserve full 16:9 vertical FOV while expanding horizontal view on aspect ratios wider than 16:9
+hor_plus_fov = true
+# Optional vertical FOV scale factor (1.0 = exact 16:9 vertical reference)
+fov_scale = 1.0
+# Remove 16:9 black pillarbox bars on Diplomacy leaderhead screens
+ultrawide_leaderheads = true
+
+[engine_limits]
+# Enable CivilizationV_DX11.exe v1.0.3.279 runtime patches for large maps & 43 major civs
+enabled = true
+# Repurpose 200x200 (40,000-slot) inline HexGrids to 256x156 so 254x132 (2x Giant Earth) renders cleanly
+unlock_large_maps = true
+# Raise EXE 22-major-civ loop bounds (0x16 -> 0x2b = 43) to match GameCore DLL (43 major + 20 CS + 1 Barb = 64)
+unlock_43_major_civs = true

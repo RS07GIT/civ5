@@ -1,0 +1,27 @@
+LIBRARY version
+EXPORTS
+    GetFileVersionInfoA = proxy_GetFileVersionInfoA @1
+    GetFileVersionInfoByHandle = proxy_GetFileVersionInfoByHandle @2
+    GetFileVersionInfoExA = proxy_GetFileVersionInfoExA @3
+    GetFileVersionInfoExW = proxy_GetFileVersionInfoExW @4
+    GetFileVersionInfoSizeA = proxy_GetFileVersionInfoSizeA @5
+    GetFileVersionInfoSizeExA = proxy_GetFileVersionInfoSizeExA @6
+    GetFileVersionInfoSizeExW = proxy_GetFileVersionInfoSizeExW @7
+    GetFileVersionInfoSizeW = proxy_GetFileVersionInfoSizeW @8
+    VerFindFileA = proxy_VerFindFileA @9
+    VerFindFileW = proxy_VerFindFileW @10
+    VerInstallFileA = proxy_VerInstallFileA @11
+    VerInstallFileW = proxy_VerInstallFileW @12
+    VerLanguageNameA = proxy_VerLanguageNameA @13
+    VerLanguageNameW = proxy_VerLanguageNameW @14
+    VerQueryValueA = proxy_VerQueryValueA @15
+    VerQueryValueW = proxy_VerQueryValueW @16
+
+    ; Civ5TurboNet C ABI Bridge for CvGameCore_Expansion2.dll
+    TurboNet_GetApiVersion @100
+    TurboNet_NotifyTurnStart @101
+    TurboNet_NotifyTurnEnd @102
+    TurboNet_RecordSubsystemTiming @103
+    TurboNet_NotifySyncState @104
+    TurboNet_LogEvent @105
+    TurboNet_HeartbeatTick @106

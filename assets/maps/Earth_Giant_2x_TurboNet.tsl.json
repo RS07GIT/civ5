@@ -1,0 +1,1064 @@
+{
+  "src_width": 180,
+  "src_height": 94,
+  "src_plots": 16920,
+  "dst_width": 252,
+  "dst_height": 130,
+  "dst_plots": 32760,
+  "area_ratio": 1.9361702127659575,
+  "src_land_plots": 6639,
+  "dst_land_plots": 12682,
+  "src_river_edges": 2239,
+  "dst_river_edges": 3815,
+  "src_resources": 0,
+  "dst_resources": 0,
+  "src_wonders": 8,
+  "dst_wonders": 8,
+  "major_starts_placed": 43,
+  "minor_starts_placed": 87,
+  "tsl_scaled": [
+    {
+      "civ_type": "CIVILIZATION_AMERICA",
+      "is_minor": false,
+      "src_x": 155,
+      "src_y": 63,
+      "dst_x": 218,
+      "dst_y": 88
+    },
+    {
+      "civ_type": "CIVILIZATION_ARABIA",
+      "is_minor": false,
+      "src_x": 37,
+      "src_y": 41,
+      "dst_x": 53,
+      "dst_y": 56
+    },
+    {
+      "civ_type": "CIVILIZATION_AZTEC",
+      "is_minor": false,
+      "src_x": 138,
+      "src_y": 49,
+      "dst_x": 194,
+      "dst_y": 68
+    },
+    {
+      "civ_type": "CIVILIZATION_CHINA",
+      "is_minor": false,
+      "src_x": 83,
+      "src_y": 65,
+      "dst_x": 117,
+      "dst_y": 91
+    },
+    {
+      "civ_type": "CIVILIZATION_EGYPT",
+      "is_minor": false,
+      "src_x": 32,
+      "src_y": 43,
+      "dst_x": 46,
+      "dst_y": 60
+    },
+    {
+      "civ_type": "CIVILIZATION_ENGLAND",
+      "is_minor": false,
+      "src_x": 12,
+      "src_y": 70,
+      "dst_x": 18,
+      "dst_y": 98
+    },
+    {
+      "civ_type": "CIVILIZATION_FRANCE",
+      "is_minor": false,
+      "src_x": 13,
+      "src_y": 65,
+      "dst_x": 19,
+      "dst_y": 91
+    },
+    {
+      "civ_type": "CIVILIZATION_GERMANY",
+      "is_minor": false,
+      "src_x": 22,
+      "src_y": 69,
+      "dst_x": 31,
+      "dst_y": 96
+    },
+    {
+      "civ_type": "CIVILIZATION_GREECE",
+      "is_minor": false,
+      "src_x": 28,
+      "src_y": 55,
+      "dst_x": 40,
+      "dst_y": 76
+    },
+    {
+      "civ_type": "CIVILIZATION_INDIA",
+      "is_minor": false,
+      "src_x": 61,
+      "src_y": 52,
+      "dst_x": 86,
+      "dst_y": 73
+    },
+    {
+      "civ_type": "CIVILIZATION_IROQUOIS",
+      "is_minor": false,
+      "src_x": 151,
+      "src_y": 71,
+      "dst_x": 212,
+      "dst_y": 99
+    },
+    {
+      "civ_type": "CIVILIZATION_JAPAN",
+      "is_minor": false,
+      "src_x": 94,
+      "src_y": 57,
+      "dst_x": 132,
+      "dst_y": 80
+    },
+    {
+      "civ_type": "CIVILIZATION_OTTOMAN",
+      "is_minor": false,
+      "src_x": 37,
+      "src_y": 58,
+      "dst_x": 53,
+      "dst_y": 81
+    },
+    {
+      "civ_type": "CIVILIZATION_PERSIA",
+      "is_minor": false,
+      "src_x": 48,
+      "src_y": 50,
+      "dst_x": 68,
+      "dst_y": 70
+    },
+    {
+      "civ_type": "CIVILIZATION_ROME",
+      "is_minor": false,
+      "src_x": 21,
+      "src_y": 58,
+      "dst_x": 30,
+      "dst_y": 81
+    },
+    {
+      "civ_type": "CIVILIZATION_RUSSIA",
+      "is_minor": false,
+      "src_x": 38,
+      "src_y": 72,
+      "dst_x": 54,
+      "dst_y": 100
+    },
+    {
+      "civ_type": "CIVILIZATION_SIAM",
+      "is_minor": false,
+      "src_x": 74,
+      "src_y": 41,
+      "dst_x": 104,
+      "dst_y": 57
+    },
+    {
+      "civ_type": "CIVILIZATION_SONGHAI",
+      "is_minor": false,
+      "src_x": 12,
+      "src_y": 41,
+      "dst_x": 18,
+      "dst_y": 57
+    },
+    {
+      "civ_type": "CIVILIZATION_BABYLON",
+      "is_minor": false,
+      "src_x": 43,
+      "src_y": 50,
+      "dst_x": 61,
+      "dst_y": 70
+    },
+    {
+      "civ_type": "CIVILIZATION_MONGOL",
+      "is_minor": false,
+      "src_x": 73,
+      "src_y": 71,
+      "dst_x": 103,
+      "dst_y": 99
+    },
+    {
+      "civ_type": "CIVILIZATION_INCA",
+      "is_minor": false,
+      "src_x": 153,
+      "src_y": 27,
+      "dst_x": 215,
+      "dst_y": 38
+    },
+    {
+      "civ_type": "CIVILIZATION_SPAIN",
+      "is_minor": false,
+      "src_x": 9,
+      "src_y": 57,
+      "dst_x": 13,
+      "dst_y": 80
+    },
+    {
+      "civ_type": "CIVILIZATION_POLYNESIA",
+      "is_minor": false,
+      "src_x": 121,
+      "src_y": 48,
+      "dst_x": 169,
+      "dst_y": 67
+    },
+    {
+      "civ_type": "CIVILIZATION_DENMARK",
+      "is_minor": false,
+      "src_x": 22,
+      "src_y": 75,
+      "dst_x": 31,
+      "dst_y": 104
+    },
+    {
+      "civ_type": "CIVILIZATION_KOREA",
+      "is_minor": false,
+      "src_x": 89,
+      "src_y": 61,
+      "dst_x": 125,
+      "dst_y": 85
+    },
+    {
+      "civ_type": "CIVILIZATION_AUSTRIA",
+      "is_minor": false,
+      "src_x": 24,
+      "src_y": 65,
+      "dst_x": 34,
+      "dst_y": 91
+    },
+    {
+      "civ_type": "CIVILIZATION_BYZANTIUM",
+      "is_minor": false,
+      "src_x": 31,
+      "src_y": 59,
+      "dst_x": 44,
+      "dst_y": 82
+    },
+    {
+      "civ_type": "CIVILIZATION_CARTHAGE",
+      "is_minor": false,
+      "src_x": 18,
+      "src_y": 52,
+      "dst_x": 25,
+      "dst_y": 72
+    },
+    {
+      "civ_type": "CIVILIZATION_CELTS",
+      "is_minor": false,
+      "src_x": 9,
+      "src_y": 77,
+      "dst_x": 13,
+      "dst_y": 107
+    },
+    {
+      "civ_type": "CIVILIZATION_ETHIOPIA",
+      "is_minor": false,
+      "src_x": 35,
+      "src_y": 34,
+      "dst_x": 50,
+      "dst_y": 48
+    },
+    {
+      "civ_type": "CIVILIZATION_HUNS",
+      "is_minor": false,
+      "src_x": 47,
+      "src_y": 69,
+      "dst_x": 67,
+      "dst_y": 96
+    },
+    {
+      "civ_type": "CIVILIZATION_MAYA",
+      "is_minor": false,
+      "src_x": 145,
+      "src_y": 47,
+      "dst_x": 204,
+      "dst_y": 66
+    },
+    {
+      "civ_type": "CIVILIZATION_NETHERLANDS",
+      "is_minor": false,
+      "src_x": 16,
+      "src_y": 70,
+      "dst_x": 23,
+      "dst_y": 98
+    },
+    {
+      "civ_type": "CIVILIZATION_SWEDEN",
+      "is_minor": false,
+      "src_x": 26,
+      "src_y": 77,
+      "dst_x": 37,
+      "dst_y": 107
+    },
+    {
+      "civ_type": "CIVILIZATION_PORTUGAL",
+      "is_minor": false,
+      "src_x": 5,
+      "src_y": 55,
+      "dst_x": 8,
+      "dst_y": 77
+    },
+    {
+      "civ_type": "CIVILIZATION_VENICE",
+      "is_minor": false,
+      "src_x": 21,
+      "src_y": 62,
+      "dst_x": 30,
+      "dst_y": 86
+    },
+    {
+      "civ_type": "CIVILIZATION_POLAND",
+      "is_minor": false,
+      "src_x": 28,
+      "src_y": 69,
+      "dst_x": 40,
+      "dst_y": 96
+    },
+    {
+      "civ_type": "CIVILIZATION_BRAZIL",
+      "is_minor": false,
+      "src_x": 169,
+      "src_y": 24,
+      "dst_x": 237,
+      "dst_y": 33
+    },
+    {
+      "civ_type": "CIVILIZATION_ASSYRIA",
+      "is_minor": false,
+      "src_x": 42,
+      "src_y": 54,
+      "dst_x": 59,
+      "dst_y": 75
+    },
+    {
+      "civ_type": "CIVILIZATION_INDONESIA",
+      "is_minor": false,
+      "src_x": 80,
+      "src_y": 26,
+      "dst_x": 113,
+      "dst_y": 36
+    },
+    {
+      "civ_type": "CIVILIZATION_MOROCCO",
+      "is_minor": false,
+      "src_x": 6,
+      "src_y": 50,
+      "dst_x": 9,
+      "dst_y": 69
+    },
+    {
+      "civ_type": "CIVILIZATION_ZULU",
+      "is_minor": false,
+      "src_x": 32,
+      "src_y": 9,
+      "dst_x": 46,
+      "dst_y": 12
+    },
+    {
+      "civ_type": "CIVILIZATION_SHOSHONE",
+      "is_minor": false,
+      "src_x": 136,
+      "src_y": 71,
+      "dst_x": 191,
+      "dst_y": 99
+    },
+    {
+      "civ_type": "MINOR_CIV_EDINBURGH",
+      "is_minor": true,
+      "src_x": 9,
+      "src_y": 77,
+      "dst_x": 12,
+      "dst_y": 104
+    },
+    {
+      "civ_type": "MINOR_CIV_DUBLIN",
+      "is_minor": true,
+      "src_x": 6,
+      "src_y": 72,
+      "dst_x": 8,
+      "dst_y": 100
+    },
+    {
+      "civ_type": "MINOR_CIV_MADRID",
+      "is_minor": true,
+      "src_x": 9,
+      "src_y": 57,
+      "dst_x": 10,
+      "dst_y": 80
+    },
+    {
+      "civ_type": "MINOR_CIV_LISBON",
+      "is_minor": true,
+      "src_x": 5,
+      "src_y": 55,
+      "dst_x": 11,
+      "dst_y": 77
+    },
+    {
+      "civ_type": "MINOR_CIV_CARTHAGE",
+      "is_minor": true,
+      "src_x": 18,
+      "src_y": 51,
+      "dst_x": 26,
+      "dst_y": 68
+    },
+    {
+      "civ_type": "MINOR_CIV_RAGUSA",
+      "is_minor": true,
+      "src_x": 24,
+      "src_y": 60,
+      "dst_x": 33,
+      "dst_y": 84
+    },
+    {
+      "civ_type": "MINOR_CIV_BUDAPEST",
+      "is_minor": true,
+      "src_x": 25,
+      "src_y": 65,
+      "dst_x": 37,
+      "dst_y": 91
+    },
+    {
+      "civ_type": "MINOR_CIV_OSLO",
+      "is_minor": true,
+      "src_x": 21,
+      "src_y": 80,
+      "dst_x": 30,
+      "dst_y": 111
+    },
+    {
+      "civ_type": "MINOR_CIV_STOCKHOLM",
+      "is_minor": true,
+      "src_x": 26,
+      "src_y": 77,
+      "dst_x": 34,
+      "dst_y": 107
+    },
+    {
+      "civ_type": "MINOR_CIV_HELSINKI",
+      "is_minor": true,
+      "src_x": 30,
+      "src_y": 78,
+      "dst_x": 43,
+      "dst_y": 109
+    },
+    {
+      "civ_type": "MINOR_CIV_TYRE",
+      "is_minor": true,
+      "src_x": 36,
+      "src_y": 52,
+      "dst_x": 51,
+      "dst_y": 73
+    },
+    {
+      "civ_type": "MINOR_TYRE",
+      "is_minor": true,
+      "src_x": 36,
+      "src_y": 52,
+      "dst_x": 54,
+      "dst_y": 73
+    },
+    {
+      "civ_type": "MINOR_CIV_IFE",
+      "is_minor": true,
+      "src_x": 18,
+      "src_y": 33,
+      "dst_x": 26,
+      "dst_y": 46
+    },
+    {
+      "civ_type": "MINOR_CIV_KINSHASA",
+      "is_minor": true,
+      "src_x": 25,
+      "src_y": 27,
+      "dst_x": 36,
+      "dst_y": 38
+    },
+    {
+      "civ_type": "MINOR_CIV_ULUNDI",
+      "is_minor": true,
+      "src_x": 32,
+      "src_y": 9,
+      "dst_x": 44,
+      "dst_y": 15
+    },
+    {
+      "civ_type": "MINOR_CIV_MOGADISHU",
+      "is_minor": true,
+      "src_x": 40,
+      "src_y": 31,
+      "dst_x": 57,
+      "dst_y": 44
+    },
+    {
+      "civ_type": "MINOR_CIV_SAMARKAND",
+      "is_minor": true,
+      "src_x": 52,
+      "src_y": 57,
+      "dst_x": 74,
+      "dst_y": 80
+    },
+    {
+      "civ_type": "MINOR_CIV_ALMATY",
+      "is_minor": true,
+      "src_x": 60,
+      "src_y": 67,
+      "dst_x": 85,
+      "dst_y": 93
+    },
+    {
+      "civ_type": "MINOR_CIV_LHASA",
+      "is_minor": true,
+      "src_x": 70,
+      "src_y": 55,
+      "dst_x": 99,
+      "dst_y": 77
+    },
+    {
+      "civ_type": "MINOR_CIV_SEOUL",
+      "is_minor": true,
+      "src_x": 89,
+      "src_y": 61,
+      "dst_x": 128,
+      "dst_y": 85
+    },
+    {
+      "civ_type": "MINOR_CIV_HANOI",
+      "is_minor": true,
+      "src_x": 78,
+      "src_y": 46,
+      "dst_x": 109,
+      "dst_y": 64
+    },
+    {
+      "civ_type": "MINOR_CIV_KUALA_LUMPUR",
+      "is_minor": true,
+      "src_x": 76,
+      "src_y": 33,
+      "dst_x": 107,
+      "dst_y": 46
+    },
+    {
+      "civ_type": "MINOR_CIV_JAKARTA",
+      "is_minor": true,
+      "src_x": 80,
+      "src_y": 26,
+      "dst_x": 114,
+      "dst_y": 39
+    },
+    {
+      "civ_type": "MINOR_CIV_INCA",
+      "is_minor": true,
+      "src_x": 153,
+      "src_y": 27,
+      "dst_x": 212,
+      "dst_y": 38
+    },
+    {
+      "civ_type": "MINOR_CIV_RIO_DE_JANEIRO",
+      "is_minor": true,
+      "src_x": 169,
+      "src_y": 24,
+      "dst_x": 236,
+      "dst_y": 36
+    },
+    {
+      "civ_type": "MINOR_CIV_MAYA",
+      "is_minor": true,
+      "src_x": 146,
+      "src_y": 45,
+      "dst_x": 205,
+      "dst_y": 63
+    },
+    {
+      "civ_type": "MINOR_CIV_CHEYENNE",
+      "is_minor": true,
+      "src_x": 142,
+      "src_y": 63,
+      "dst_x": 200,
+      "dst_y": 88
+    },
+    {
+      "civ_type": "MINOR_CIV_SIOUX",
+      "is_minor": true,
+      "src_x": 138,
+      "src_y": 70,
+      "dst_x": 194,
+      "dst_y": 97
+    },
+    {
+      "civ_type": "MINOR_CIV_WARSAW",
+      "is_minor": true,
+      "src_x": 29,
+      "src_y": 70,
+      "dst_x": 41,
+      "dst_y": 99
+    },
+    {
+      "civ_type": "MINOR_CIV_GENEVA",
+      "is_minor": true,
+      "src_x": 17,
+      "src_y": 64,
+      "dst_x": 25,
+      "dst_y": 89
+    },
+    {
+      "civ_type": "MINOR_CIV_VENICE",
+      "is_minor": true,
+      "src_x": 21,
+      "src_y": 62,
+      "dst_x": 27,
+      "dst_y": 86
+    },
+    {
+      "civ_type": "MINOR_CIV_GENOA",
+      "is_minor": true,
+      "src_x": 18,
+      "src_y": 61,
+      "dst_x": 25,
+      "dst_y": 83
+    },
+    {
+      "civ_type": "MINOR_CIV_FLORENCE",
+      "is_minor": true,
+      "src_x": 20,
+      "src_y": 59,
+      "dst_x": 32,
+      "dst_y": 78
+    },
+    {
+      "civ_type": "MINOR_CIV_COPENHAGEN",
+      "is_minor": true,
+      "src_x": 22,
+      "src_y": 75,
+      "dst_x": 28,
+      "dst_y": 104
+    },
+    {
+      "civ_type": "MINOR_CIV_BUCHAREST",
+      "is_minor": true,
+      "src_x": 30,
+      "src_y": 63,
+      "dst_x": 43,
+      "dst_y": 88
+    },
+    {
+      "civ_type": "MINOR_CIV_BELGRADE",
+      "is_minor": true,
+      "src_x": 27,
+      "src_y": 62,
+      "dst_x": 39,
+      "dst_y": 86
+    },
+    {
+      "civ_type": "MINOR_CIV_VIENNA",
+      "is_minor": true,
+      "src_x": 22,
+      "src_y": 65,
+      "dst_x": 31,
+      "dst_y": 91
+    },
+    {
+      "civ_type": "MINOR_CIV_BRUSSELS",
+      "is_minor": true,
+      "src_x": 15,
+      "src_y": 69,
+      "dst_x": 21,
+      "dst_y": 95
+    },
+    {
+      "civ_type": "MINOR_CIV_MONACO",
+      "is_minor": true,
+      "src_x": 18,
+      "src_y": 60,
+      "dst_x": 23,
+      "dst_y": 86
+    },
+    {
+      "civ_type": "MINOR_CIV_SINGAPORE",
+      "is_minor": true,
+      "src_x": 78,
+      "src_y": 32,
+      "dst_x": 113,
+      "dst_y": 43
+    },
+    {
+      "civ_type": "MINOR_CIV_CAPE_TOWN",
+      "is_minor": true,
+      "src_x": 26,
+      "src_y": 7,
+      "dst_x": 37,
+      "dst_y": 10
+    },
+    {
+      "civ_type": "MINOR_CAPE_TOWN",
+      "is_minor": true,
+      "src_x": 26,
+      "src_y": 7,
+      "dst_x": 40,
+      "dst_y": 10
+    },
+    {
+      "civ_type": "MINOR_CIV_SIDON",
+      "is_minor": true,
+      "src_x": 36,
+      "src_y": 52,
+      "dst_x": 50,
+      "dst_y": 70
+    },
+    {
+      "civ_type": "MINOR_SIDON",
+      "is_minor": true,
+      "src_x": 36,
+      "src_y": 52,
+      "dst_x": 50,
+      "dst_y": 76
+    },
+    {
+      "civ_type": "MINOR_CIV_AKSUM",
+      "is_minor": true,
+      "src_x": 34,
+      "src_y": 37,
+      "dst_x": 48,
+      "dst_y": 52
+    },
+    {
+      "civ_type": "MINOR_CIV_RABAT",
+      "is_minor": true,
+      "src_x": 6,
+      "src_y": 50,
+      "dst_x": 12,
+      "dst_y": 69
+    },
+    {
+      "civ_type": "MINOR_CIV_HARAPPA",
+      "is_minor": true,
+      "src_x": 56,
+      "src_y": 53,
+      "dst_x": 79,
+      "dst_y": 74
+    },
+    {
+      "civ_type": "MINOR_CIV_DAKAR",
+      "is_minor": true,
+      "src_x": 3,
+      "src_y": 40,
+      "dst_x": 5,
+      "dst_y": 56
+    },
+    {
+      "civ_type": "MINOR_CIV_QUEBEC_CITY",
+      "is_minor": true,
+      "src_x": 156,
+      "src_y": 71,
+      "dst_x": 219,
+      "dst_y": 99
+    },
+    {
+      "civ_type": "MINOR_CIV_SYDNEY",
+      "is_minor": true,
+      "src_x": 103,
+      "src_y": 11,
+      "dst_x": 145,
+      "dst_y": 16
+    },
+    {
+      "civ_type": "MINOR_CIV_ROTTERDAM",
+      "is_minor": true,
+      "src_x": 16,
+      "src_y": 70,
+      "dst_x": 26,
+      "dst_y": 98
+    },
+    {
+      "civ_type": "MINOR_CIV_REYKJAVIK",
+      "is_minor": true,
+      "src_x": 3,
+      "src_y": 83,
+      "dst_x": 5,
+      "dst_y": 115
+    },
+    {
+      "civ_type": "MINOR_CIV_KATHMANDU",
+      "is_minor": true,
+      "src_x": 66,
+      "src_y": 52,
+      "dst_x": 93,
+      "dst_y": 72
+    },
+    {
+      "civ_type": "MINOR_CIV_ANTWERP",
+      "is_minor": true,
+      "src_x": 15,
+      "src_y": 69,
+      "dst_x": 24,
+      "dst_y": 95
+    },
+    {
+      "civ_type": "MINOR_CIV_CAHOKIA",
+      "is_minor": true,
+      "src_x": 146,
+      "src_y": 64,
+      "dst_x": 205,
+      "dst_y": 89
+    },
+    {
+      "civ_type": "MINOR_CIV_COLOMBO",
+      "is_minor": true,
+      "src_x": 62,
+      "src_y": 33,
+      "dst_x": 88,
+      "dst_y": 46
+    },
+    {
+      "civ_type": "MINOR_CIV_HONG_KONG",
+      "is_minor": true,
+      "src_x": 83,
+      "src_y": 48,
+      "dst_x": 117,
+      "dst_y": 67
+    },
+    {
+      "civ_type": "MINOR_CIV_JERUSALEM",
+      "is_minor": true,
+      "src_x": 36,
+      "src_y": 50,
+      "dst_x": 53,
+      "dst_y": 70
+    },
+    {
+      "civ_type": "MINOR_CIV_LA_VENTA",
+      "is_minor": true,
+      "src_x": 144,
+      "src_y": 48,
+      "dst_x": 201,
+      "dst_y": 66
+    },
+    {
+      "civ_type": "MINOR_CIV_MANILA",
+      "is_minor": true,
+      "src_x": 87,
+      "src_y": 41,
+      "dst_x": 122,
+      "dst_y": 57
+    },
+    {
+      "civ_type": "MINOR_CIV_MARRAKECH",
+      "is_minor": true,
+      "src_x": 6,
+      "src_y": 48,
+      "dst_x": 8,
+      "dst_y": 66
+    },
+    {
+      "civ_type": "MINOR_CIV_MILAN",
+      "is_minor": true,
+      "src_x": 19,
+      "src_y": 62,
+      "dst_x": 28,
+      "dst_y": 91
+    },
+    {
+      "civ_type": "MINOR_CIV_MOMBASA",
+      "is_minor": true,
+      "src_x": 37,
+      "src_y": 27,
+      "dst_x": 53,
+      "dst_y": 38
+    },
+    {
+      "civ_type": "MINOR_CIV_PRAGUE",
+      "is_minor": true,
+      "src_x": 23,
+      "src_y": 67,
+      "dst_x": 34,
+      "dst_y": 95
+    },
+    {
+      "civ_type": "MINOR_CIV_VALLETTA",
+      "is_minor": true,
+      "src_x": 21,
+      "src_y": 51,
+      "dst_x": 30,
+      "dst_y": 73
+    },
+    {
+      "civ_type": "MINOR_CIV_VATICAN_CITY",
+      "is_minor": true,
+      "src_x": 21,
+      "src_y": 58,
+      "dst_x": 34,
+      "dst_y": 81
+    },
+    {
+      "civ_type": "MINOR_CIV_WITTENBERG",
+      "is_minor": true,
+      "src_x": 21,
+      "src_y": 68,
+      "dst_x": 27,
+      "dst_y": 95
+    },
+    {
+      "civ_type": "MINOR_CIV_YEREVAN",
+      "is_minor": true,
+      "src_x": 42,
+      "src_y": 57,
+      "dst_x": 59,
+      "dst_y": 79
+    },
+    {
+      "civ_type": "MINOR_CIV_ZANZIBAR",
+      "is_minor": true,
+      "src_x": 38,
+      "src_y": 24,
+      "dst_x": 51,
+      "dst_y": 34
+    },
+    {
+      "civ_type": "MINOR_CIV_ZURICH",
+      "is_minor": true,
+      "src_x": 18,
+      "src_y": 64,
+      "dst_x": 23,
+      "dst_y": 92
+    },
+    {
+      "civ_type": "MINOR_CIV_KIEV",
+      "is_minor": true,
+      "src_x": 34,
+      "src_y": 68,
+      "dst_x": 48,
+      "dst_y": 95
+    },
+    {
+      "civ_type": "MINOR_CIV_RIGA",
+      "is_minor": true,
+      "src_x": 30,
+      "src_y": 73,
+      "dst_x": 43,
+      "dst_y": 102
+    },
+    {
+      "civ_type": "MINOR_CIV_GARAMANTES",
+      "is_minor": true,
+      "src_x": 23,
+      "src_y": 44,
+      "dst_x": 33,
+      "dst_y": 62
+    },
+    {
+      "civ_type": "MINOR_CIV_ORMUS",
+      "is_minor": true,
+      "src_x": 50,
+      "src_y": 47,
+      "dst_x": 71,
+      "dst_y": 66
+    },
+    {
+      "civ_type": "MINOR_CIV_MELBOURNE",
+      "is_minor": true,
+      "src_x": 100,
+      "src_y": 9,
+      "dst_x": 141,
+      "dst_y": 12
+    },
+    {
+      "civ_type": "MINOR_CIV_UR",
+      "is_minor": true,
+      "src_x": 45,
+      "src_y": 48,
+      "dst_x": 63,
+      "dst_y": 67
+    },
+    {
+      "civ_type": "MINOR_CIV_SOFIA",
+      "is_minor": true,
+      "src_x": 28,
+      "src_y": 61,
+      "dst_x": 40,
+      "dst_y": 82
+    },
+    {
+      "civ_type": "MINOR_CIV_KABUL",
+      "is_minor": true,
+      "src_x": 53,
+      "src_y": 55,
+      "dst_x": 75,
+      "dst_y": 77
+    },
+    {
+      "civ_type": "MINOR_CIV_MBANZA_KONGO",
+      "is_minor": true,
+      "src_x": 24,
+      "src_y": 23,
+      "dst_x": 34,
+      "dst_y": 33
+    },
+    {
+      "civ_type": "MINOR_CIV_BUENOS_AIRES",
+      "is_minor": true,
+      "src_x": 161,
+      "src_y": 16,
+      "dst_x": 226,
+      "dst_y": 23
+    },
+    {
+      "civ_type": "MINOR_CIV_KYZYL",
+      "is_minor": true,
+      "src_x": 70,
+      "src_y": 74,
+      "dst_x": 98,
+      "dst_y": 103
+    },
+    {
+      "civ_type": "MINOR_CIV_BYBLOS",
+      "is_minor": true,
+      "src_x": 36,
+      "src_y": 52,
+      "dst_x": 53,
+      "dst_y": 76
+    },
+    {
+      "civ_type": "MINOR_CIV_MALACCA",
+      "is_minor": true,
+      "src_x": 77,
+      "src_y": 32,
+      "dst_x": 106,
+      "dst_y": 42
+    },
+    {
+      "civ_type": "MINOR_CIV_ANTANANARIVO",
+      "is_minor": true,
+      "src_x": 42,
+      "src_y": 17,
+      "dst_x": 59,
+      "dst_y": 24
+    },
+    {
+      "civ_type": "MINOR_CIV_VANCOUVER",
+      "is_minor": true,
+      "src_x": 130,
+      "src_y": 73,
+      "dst_x": 183,
+      "dst_y": 102
+    },
+    {
+      "civ_type": "MINOR_CIV_PANAMA_CITY",
+      "is_minor": true,
+      "src_x": 150,
+      "src_y": 41,
+      "dst_x": 211,
+      "dst_y": 56
+    },
+    {
+      "civ_type": "MINOR_CIV_BRATISLAVA",
+      "is_minor": true,
+      "src_x": 26,
+      "src_y": 66,
+      "dst_x": 40,
+      "dst_y": 91
+    }
+  ],
+  "warnings": [
+    "Output map 252x130 exceeds vanilla 200x200 EXE CultureBorders grid: requires Civ5TurboNet msimg32.dll [engine_limits] unlock_large_maps = true (supports up to 255x156)."
+  ]
+}

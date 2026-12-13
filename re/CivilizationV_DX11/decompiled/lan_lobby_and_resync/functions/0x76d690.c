@@ -1,0 +1,177 @@
+// rea decompile_all
+// name: FUN_0076d690
+// address: 0x76d690
+// body: available
+// range: 0x76d690-0x76defc inclusive
+// non_contiguous: false
+// provider: Ghidra 12.2 (ghidra)
+// analysis_profile: 5b9e269e6b1b5342fb16db01edb3075de8b0d688d833ced8583a91441a584b92
+// limitations: The session serves operations only after Ghidra reports default auto-analysis complete; incomplete analysis does not expose partial results.; Ghidra Program checkpoint mode is disabled: closing discards metadata edits; original executable bytes are unchanged. For stock ELF/PE/Mach-O on Linux/macOS, set REA_GHIDRA_CHECKPOINT_DIR to a private absolute directory before starting REA (restart MCP after changing its startup environment).; Cancelling an active Ghidra read request stops only that request when Ghidra answers it within 2000 ms, as a decompilation does (REA_GHIDRA_CANCEL_GRACE_MS, default). Cancelling an active edit (annotate_native_function, define_native_data_types, set_address_name, set_addresses_names), or a read Ghidra does not answer in time, terminates the ephemeral database and discards session annotations; the selected target remains open and the next provider query imports the original artifact again.; Default-space addresses use lowercase 0x-prefixed hexadecimal; other address spaces use <percent-encoded-space>:0x<hex>.; Windows Ghidra P0 accepts native x86, x86-64, ARMNT (Thumb-2) and ARM64 PE applications and DLLs, DOS MZ images, and explicitly selected raw 6502 images; managed, hostile, sensitive, and mutable-path targets are unsupported.; The Windows bridge uses authenticated IPv4 loopback because Node path-based IPC does not expose Java AF_UNIX sockets; the endpoint file contains no bearer token.; Windows sessions require the matching packaged Windows x64 native addon, local NTFS/ReFS targets and runtimes, and Windows 10 or later. Native handles enforce path admission, private DACLs, and Job Object ownership automatically.; The Ghidra Program references PDB Civ5Win32Final Release Steam CEG D3D11.pdb (GUID 34664089-9897-457e-af99-929fcfe666e5, age (hex) 1, signature unknown, version RSDS); Ghidra reports load state unknown. Original names and types may be missing; an empty name search does not prove a procedure is absent. Use list_procedures and address-based analysis to inspect recovered functions. REA does not admit a caller-selected PDB companion.; Pseudocode is Ghidra decompiler output, not original source and not text-equivalent to Hopper output.; External functions and functions without an analyzable body return null; other decompiler failures remain explicit.
+// pseudocode: provider-specific; not original source
+
+
+undefined4 FUN_0076d690(undefined4 param_1)
+
+{
+  lua_createtable(param_1,0,0);
+  lua_pushcclosure(param_1,FUN_0076ba90,0);
+  lua_setfield(param_1,0xfffffffe,"Connect");
+  lua_pushcclosure(param_1,&LAB_0075a690,0);
+  lua_setfield(param_1,0xfffffffe,"HttpRequest");
+  lua_pushcclosure(param_1,&LAB_0076bad0,0);
+  lua_setfield(param_1,0xfffffffe,"SendChangeWar");
+  lua_pushcclosure(param_1,&LAB_0076bb20,0);
+  lua_setfield(param_1,0xfffffffe,"SendPledgeMinorProtection");
+  lua_pushcclosure(param_1,&LAB_0076bb70,0);
+  lua_setfield(param_1,0xfffffffe,"SendMinorNoUnitSpawning");
+  lua_pushcclosure(param_1,FUN_0076bbc0,0);
+  lua_setfield(param_1,0xfffffffe,"SendLiberateMinor");
+  lua_pushcclosure(param_1,&LAB_0076bc30,0);
+  lua_setfield(param_1,0xfffffffe,"SendResearch");
+  lua_pushcclosure(param_1,FUN_0076bca0,0);
+  lua_setfield(param_1,0xfffffffe,"SendDoTask");
+  lua_pushcclosure(param_1,&LAB_0076bd60,0);
+  lua_setfield(param_1,0xfffffffe,"SendCityBuyPlot");
+  lua_pushcclosure(param_1,FUN_0076be50,0);
+  lua_setfield(param_1,0xfffffffe,"SendSetCityAIFocus");
+  lua_pushcclosure(param_1,FUN_0076be90,0);
+  lua_setfield(param_1,0xfffffffe,"SendSetCityAvoidGrowth");
+  lua_pushcclosure(param_1,&LAB_0076bc00,0);
+  lua_setfield(param_1,0xfffffffe,"SendMinorCivEnterTerritory");
+  lua_pushcclosure(param_1,FUN_0076bdb0,0);
+  lua_setfield(param_1,0xfffffffe,"SendUpdatePolicies");
+  lua_pushcclosure(param_1,&LAB_0076be20,0);
+  lua_setfield(param_1,0xfffffffe,"SendDiploVote");
+  lua_pushcclosure(param_1,FUN_0076bed0,0);
+  lua_setfield(param_1,0xfffffffe,"SendBarbarianRansom");
+  lua_pushcclosure(param_1,FUN_0076bf10,0);
+  lua_setfield(param_1,0xfffffffe,"SendGiftUnit");
+  lua_pushcclosure(param_1,&LAB_0076bf50,0);
+  lua_setfield(param_1,0xfffffffe,"SendReturnCivilian");
+  lua_pushcclosure(param_1,FUN_0076bfa0,0);
+  lua_setfield(param_1,0xfffffffe,"SendGreatPersonChoice");
+  lua_pushcclosure(param_1,FUN_0076bfe0,0);
+  lua_setfield(param_1,0xfffffffe,"SendMayaBonusChoice");
+  lua_pushcclosure(param_1,FUN_0076c020,0);
+  lua_setfield(param_1,0xfffffffe,"SendFaithGreatPersonChoice");
+  lua_pushcclosure(param_1,&LAB_0076c060,0);
+  lua_setfield(param_1,0xfffffffe,"SendGoodyChoice");
+  lua_pushcclosure(param_1,&LAB_0076c0d0,0);
+  lua_setfield(param_1,0xfffffffe,"SendArchaeologyChoice");
+  lua_pushcclosure(param_1,FUN_0076c120,0);
+  lua_setfield(param_1,0xfffffffe,"SendIdeologyChoice");
+  lua_pushcclosure(param_1,&LAB_0076c160,0);
+  lua_setfield(param_1,0xfffffffe,"SendExtendedGame");
+  lua_pushcclosure(param_1,FUN_0076c180,0);
+  lua_setfield(param_1,0xfffffffe,"SendFoundPantheon");
+  lua_pushcclosure(param_1,FUN_0076c1c0,0);
+  lua_setfield(param_1,0xfffffffe,"SendFoundReligion");
+  lua_pushcclosure(param_1,&LAB_0076c270,0);
+  lua_setfield(param_1,0xfffffffe,"SendEnhanceReligion");
+  lua_pushcclosure(param_1,FUN_0076c300,0);
+  lua_setfield(param_1,0xfffffffe,"SendMoveSpy");
+  lua_pushcclosure(param_1,FUN_0076c380,0);
+  lua_setfield(param_1,0xfffffffe,"SendStageCoup");
+  lua_pushcclosure(param_1,&LAB_0076c3c0,0);
+  lua_setfield(param_1,0xfffffffe,"SendFaithPurchase");
+  lua_pushcclosure(param_1,&LAB_0076c410,0);
+  lua_setfield(param_1,0xfffffffe,"SendLeagueVoteEnact");
+  lua_pushcclosure(param_1,&LAB_0076c480,0);
+  lua_setfield(param_1,0xfffffffe,"SendLeagueVoteRepeal");
+  lua_pushcclosure(param_1,&LAB_0076c4f0,0);
+  lua_setfield(param_1,0xfffffffe,"SendLeagueVoteAbstain");
+  lua_pushcclosure(param_1,FUN_0076c540,0);
+  lua_setfield(param_1,0xfffffffe,"SendLeagueProposeEnact");
+  lua_pushcclosure(param_1,&LAB_0076c5a0,0);
+  lua_setfield(param_1,0xfffffffe,"SendLeagueProposeRepeal");
+  lua_pushcclosure(param_1,&LAB_0076c5f0,0);
+  lua_setfield(param_1,0xfffffffe,"SendLeagueEditName");
+  lua_pushcclosure(param_1,&LAB_0076c640,0);
+  lua_setfield(param_1,0xfffffffe,"SendIgnoreWarning");
+  lua_pushcclosure(param_1,&LAB_0076c670,0);
+  lua_setfield(param_1,0xfffffffe,"SendSetSwappableGreatWork");
+  lua_pushcclosure(param_1,FUN_0076c6c0,0);
+  lua_setfield(param_1,0xfffffffe,"SendSwapGreatWorks");
+  lua_pushcclosure(param_1,FUN_0076c720,0);
+  lua_setfield(param_1,0xfffffffe,"SendMoveGreatWorks");
+  lua_pushcclosure(param_1,&LAB_0076c7b0,0);
+  lua_setfield(param_1,0xfffffffe,"SendChangeIdeology");
+  lua_pushcclosure(param_1,&LAB_0076c7d0,0);
+  lua_setfield(param_1,0xfffffffe,"SendUpdateCityCitizens");
+  lua_pushcclosure(param_1,FUN_0076c800,0);
+  lua_setfield(param_1,0xfffffffe,"SendSellBuilding");
+  lua_pushcclosure(param_1,FUN_0076d110,0);
+  lua_setfield(param_1,0xfffffffe,"SendRenameCity");
+  lua_pushcclosure(param_1,FUN_0076d160,0);
+  lua_setfield(param_1,0xfffffffe,"SendRenameUnit");
+  lua_pushcclosure(param_1,&LAB_0076cd90,0);
+  lua_setfield(param_1,0xfffffffe,"SendTurnUnready");
+  lua_pushcclosure(param_1,&LAB_0076cdc0,0);
+  lua_setfield(param_1,0xfffffffe,"HasSentNetTurnComplete");
+  lua_pushcclosure(param_1,&LAB_0076cdf0,0);
+  lua_setfield(param_1,0xfffffffe,"HasSentNetTurnAllComplete");
+  lua_pushcclosure(param_1,&LAB_0076d200,0);
+  lua_setfield(param_1,0xfffffffe,"GetSynchRandSeed");
+  lua_pushcclosure(param_1,&LAB_0076d240,0);
+  lua_setfield(param_1,0xfffffffe,"GetMapRandSeed");
+  lua_pushcclosure(param_1,FUN_0076c840,0);
+  lua_setfield(param_1,0xfffffffe,"ParseURL");
+  lua_pushcclosure(param_1,&LAB_0076ca50,0);
+  lua_setfield(param_1,0xfffffffe,"URLEncode");
+  lua_pushcclosure(param_1,&LAB_0076cb40,0);
+  lua_setfield(param_1,0xfffffffe,"URLDecode");
+  lua_pushcclosure(param_1,FUN_0076cc30,0);
+  lua_setfield(param_1,0xfffffffe,"BroadcastGameSettings");
+  lua_pushcclosure(param_1,&LAB_0076d390,0);
+  lua_setfield(param_1,0xfffffffe,"BroadcastPlayerInfo");
+  lua_pushcclosure(param_1,&LAB_0076d4b0,0);
+  lua_setfield(param_1,0xfffffffe,"SendGameOptions");
+  lua_pushcclosure(param_1,&LAB_0076d280,0);
+  lua_setfield(param_1,0xfffffffe,"SendChat");
+  lua_pushcclosure(param_1,&LAB_0075b270,0);
+  lua_setfield(param_1,0xfffffffe,"HasReconnectCache");
+  lua_pushcclosure(param_1,&LAB_0076cd30,0);
+  lua_setfield(param_1,0xfffffffe,"Reconnect");
+  lua_pushcclosure(param_1,&LAB_0076cc60,0);
+  lua_setfield(param_1,0xfffffffe,"IsEveryoneConnected");
+  lua_pushcclosure(param_1,FUN_0076cc90,0);
+  lua_setfield(param_1,0xfffffffe,"IsPlayerConnected");
+  lua_pushcclosure(param_1,FUN_0076ccd0,0);
+  lua_setfield(param_1,0xfffffffe,"IsPlayerHotJoining");
+  lua_pushcclosure(param_1,FUN_0076cd00,0);
+  lua_setfield(param_1,0xfffffffe,"IsPlayerKicked");
+  lua_pushcclosure(param_1,&LAB_0076cd40,0);
+  lua_setfield(param_1,0xfffffffe,"IsConnectedToSteam");
+  lua_pushcclosure(param_1,&LAB_006652a0,0);
+  lua_setfield(param_1,0xfffffffe,"CloseConnection");
+  lua_pushcclosure(param_1,&LAB_006652a0,0);
+  lua_setfield(param_1,0xfffffffe,"ForceResync");
+  lua_pushcclosure(param_1,&LAB_006652a0,0);
+  lua_setfield(param_1,0xfffffffe,"QueueForceResync");
+  lua_pushcclosure(param_1,FUN_0076ce20,0);
+  lua_setfield(param_1,0xfffffffe,"GetPingTime");
+  lua_pushcclosure(param_1,&LAB_0076ce50,0);
+  lua_setfield(param_1,0xfffffffe,"GetDebugLogLevel");
+  lua_pushcclosure(param_1,&LAB_0076ce70,0);
+  lua_setfield(param_1,0xfffffffe,"SetDebugLogLevel");
+  lua_pushcclosure(param_1,&LAB_0076ce90,0);
+  lua_setfield(param_1,0xfffffffe,"GetPlayerTurnSliceInfo");
+  lua_pushcclosure(param_1,&LAB_0076cf30,0);
+  lua_setfield(param_1,0xfffffffe,"GetLocalTurnSliceInfo");
+  lua_pushcclosure(param_1,&LAB_0076cfd0,0);
+  lua_setfield(param_1,0xfffffffe,"GetTurnSliceMaxMessageCount");
+  lua_pushcclosure(param_1,&LAB_0076cff0,0);
+  lua_setfield(param_1,0xfffffffe,"SetTurnSliceMaxMessageCount");
+  lua_pushcclosure(param_1,&LAB_0076d050,0);
+  lua_setfield(param_1,0xfffffffe,"IsDedicatedServer");
+  lua_pushcclosure(param_1,&LAB_0076d070,0);
+  lua_setfield(param_1,0xfffffffe,"AutoHost");
+  lua_pushcclosure(param_1,&LAB_0076d090,0);
+  lua_setfield(param_1,0xfffffffe,"AutoReadyHost");
+  lua_pushcclosure(param_1,&LAB_0076d0b0,0);
+  lua_setfield(param_1,0xfffffffe,"SetPlayerDesiredSlot");
+  lua_pushcclosure(param_1,FUN_0076d0e0,0);
+  lua_setfield(param_1,0xfffffffe,"GetPlayerDesiredSlot");
+  return 1;
+}
+

@@ -1,0 +1,16 @@
+LIBRARY msimg32
+EXPORTS
+    vSetDdrawflag = proxy_vSetDdrawflag @1
+    AlphaBlend = proxy_AlphaBlend @2
+    DllInitialize = proxy_DllInitialize @3
+    GradientFill = proxy_GradientFill @4
+    TransparentBlt = proxy_TransparentBlt @5
+
+    ; Civ5TurboNet C ABI Bridge for CvGameCore_Expansion2.dll
+    TurboNet_GetApiVersion @100
+    TurboNet_NotifyTurnStart @101
+    TurboNet_NotifyTurnEnd @102
+    TurboNet_RecordSubsystemTiming @103
+    TurboNet_NotifySyncState @104
+    TurboNet_LogEvent @105
+    TurboNet_HeartbeatTick @106
