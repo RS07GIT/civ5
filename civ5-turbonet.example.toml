@@ -38,18 +38,24 @@ profile_ai_turns = true
 slow_turn_warn_ms = 750
 
 [multiplayer]
-# Enable LAN-over-Internet tunneling (game uses native LAN Multiplayer; traffic tunnels reliably over Internet)
-enabled = false
-# Mode: "relay" (all traffic through civ5-relay, zero port forwarding needed) or "direct_with_relay_fallback"
-mode = "relay"
-# Relay server address (host:port) — run `civ5-relay` on a VPS or host machine
-relay_addr = "127.0.0.1:27055"
-# Shared room code (all players in the match use the same room code)
-room_code = "CIV5-DEFAULT"
-# Optional room password (leave empty for open room)
+# Seamless LAN-over-Internet tunneling (enabled out of the box — zero port forwarding, zero relay exe, zero IPs!)
+# Both players simply open Civ 5 -> Multiplayer -> Local Network (LAN) and Host / Join normally.
+enabled = true
+# Mode: "serverless" (AWS Lambda WebSocket signaling + direct STUN/UDP P2P + automatic WS relay fallback)
+#       or "relay" (legacy self-hosted `civ5-relay.exe`)
+mode = "serverless"
+# Live AWS API Gateway WebSocket endpoint (eu-west-1, pure-Rust ARM64 Lambda — matches kw-lan-installer)
+server_url = "wss://s2wxcyxkv5.execute-api.eu-west-1.amazonaws.com/prod"
+# Public RFC 5389 STUN servers for direct P2P UDP hole punching
+stun_servers = "stun.l.google.com:19302,stun.cloudflare.com:3478"
+# Shared room name (both you and your friend use the same room name; works out of the box with default)
+room_code = "civ5-turbonet-room"
+# Optional shared secret (leave empty unless your Lambda enforces a room secret)
 room_password = ""
-# Player display label for telemetry & relay status
+# Player display label for telemetry & tunnel logs
 player_name = "Player"
+# Legacy standalone relay address (only used if mode = "relay")
+relay_addr = "127.0.0.1:27055"
 # Fix Windows SIO_UDP_CONNRESET (10054) bug that causes 5s stalls and spurious peer drops in Civ 5
 fix_udp_connreset = true
 # Redundant transmission count for small critical control/sync packets (1 = off, 2 = send twice with seq dedup)

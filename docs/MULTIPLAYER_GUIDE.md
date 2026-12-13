@@ -1,58 +1,63 @@
-# Civ5TurboNet LAN-over-Internet Multiplayer Guide
+# Civ5TurboNet Seamless LAN-over-Internet Multiplayer Guide
 
-## How It Works
+## How It Works (AWS Lambda Serverless + Direct STUN/UDP P2P)
 
-Civilization V's native **Local Network (LAN)** multiplayer mode is substantially simpler and more stable than Steam/Firaxis Internet matchmaking, which suffers from lobby timeouts, NAT traversal failures, and opaque relay drops.
+Civilization V's native **Local Network (LAN)** multiplayer mode is dramatically more stable than Steam/Firaxis Internet matchmaking. Civ5TurboNet v0.2.0 ports the exact **AWS Lambda serverless virtual LAN architecture** from `kw-lan-installer` directly into Civ 5's `msimg32.dll` proxy:
 
-Civ5TurboNet uses a **CnCNet-style virtual LAN tunnel**:
-1. Civ 5 believes every player is on the same local LAN subnet (`10.205.0.0/16`).
-2. When a player opens **Multiplayer -> Local Network (LAN)**, Civ 5 broadcasts discovery probes to `255.255.255.255` on UDP ports `62900..=62999` (confirmed via decompilation of `FUN_004334c0` / `FUN_00433610`).
-3. `version.dll` intercepts those broadcasts and forwards them over the Internet to `civ5-relay`, which fans them out to every peer in the same `room_code`.
-4. The Host's LAN lobby reply returns through the tunnel stamped with the Host's virtual LAN IP (`10.205.0.1`), so the remote game appears directly inside Civ 5's native LAN Games browser.
-5. All subsequent peer-to-peer game UDP traffic (`WSASendTo` / `WSARecvFrom` to `10.205.0.x`) tunnels through `civ5-relay` with:
-   - **Redundant small-packet transmission + 256-packet sliding-window deduplication** to mask Internet packet loss without head-of-line blocking.
-   - **Persistent `session_token` identity**: if a player's Wi-Fi/ISP NAT port changes mid-match, automatic reconnect reclaims their exact `peer_id` and `10.205.0.x` address so Civ 5 never drops them.
-   - **`SIO_UDP_CONNRESET` (10054) engine bug fix**: prevents Windows ICMP unreachable packets from triggering Civ 5's 20×250ms stall & forced disconnect loop (`0x43eae0`).
+1. **Zero Manual Infrastructure**: Out of the box, `msimg32.dll` connects automatically over native Windows WinHTTP WebSockets (`wss://s2wxcyxkv5.execute-api.eu-west-1.amazonaws.com/prod`) to the live pure-Rust ARM64 AWS Lambda endpoint. No `civ5-relay.exe`, no router port forwarding, and no raw IP addresses.
+2. **Automatic Virtual LAN (`10.250.0.0/16`)**: The AWS Lambda assigns each player in the shared `room_code` (default: `civ5-turbonet-room`) a unique virtual LAN IP (`10.250.0.10`, `10.250.0.11`, ...).
+3. **Direct STUN/UDP Hole-Punching (`DIRECT_P2P`) + Instant `WS_RELAY` Fallback**:
+   - Each client discovers its local LAN and public STUN (`stun.l.google.com:19302`, `stun.cloudflare.com:3478`) UDP endpoints and exchanges them via Lambda `signal` messages.
+   - Traffic starts flowing **immediately** via `WS_RELAY` so LAN game discovery never waits, and upgrades automatically to **`DIRECT_P2P`** UDP as soon as hole-punching succeeds (lowest possible latency, direct peer-to-peer).
+   - If a player is behind a symmetric NAT or strict firewall, `WS_RELAY` seamlessly carries gameplay without dropping.
+4. **Native Civ 5 LAN Discovery & `WSAECONNRESET` Bug Fix**:
+   - Intercepts Civ 5's LAN discovery broadcasts (`255.255.255.255:62900..=62999`, `REQ\0Fire` / `RPLYFire`) and P2P UDP game sockets (`WSASendTo` / `WSARecvFrom` on port `62056`).
+   - Permanently disables Windows `SIO_UDP_CONNRESET` (`10054`) on every UDP socket, preventing Civ 5's 20×250ms stall and forced disconnect bug (`0x43eae0`).
+   - Applies redundant transmission + 256-packet sliding-window deduplication on direct P2P UDP for small critical sync packets.
 
-## Step-by-Step Setup
+## Seamless Workflow (2 Players or More)
 
-### 1. Run `civ5-relay`
-Run `dist\civ5-relay.exe` on any machine reachable by all players (a small VPS with UDP port `27055` open, or the Host PC with UDP `27055` forwarded):
+### 1. Both Players Install Civ5TurboNet (One Command)
+```powershell
+$d="$env:TEMP\Civ5TurboNet"; Remove-Item $d -Recurse -Force -EA SilentlyContinue; Invoke-WebRequest "https://github.com/RS07GIT/civ5/releases/latest/download/Civ5TurboNet-v0.2.0-win.zip" -OutFile "$d.zip"; Expand-Archive "$d.zip" $d -Force; & "$d\civ5-cli.exe" install
+```
+*(Or from a local build: `.\dist\civ5-cli.exe install`)*
+
+### 2. Play Normally via Steam!
+1. Both players launch **Civilization V (DirectX 11)** from Steam and open **Multiplayer → Local Network**.
+2. **Host** clicks **Host Game**:
+   - Optionally click **`2x Earth (43 Civs)`** (or adjust the **Major Civs: 2–43** slider).
+   - Inside the **Staging Room**, click **`Fill 43 AI`** and **`+Open Slot`** to leave open slots for friends.
+3. **Friend** sees the Host's game appear automatically in the **Local Network** browser and clicks **Join**.
+
+### 3. Optional: Custom Private Room or Host Preset Auto-Apply
+```powershell
+# Host with a custom room name & auto-applied 43-Civ 2x Giant Earth preset (1 open slot for a friend):
+.\dist\civ5-cli.exe host --room friday-civ --preset earth2x-43 --open-slots 1 --launch
+
+# Friend joins the same custom room:
+.\dist\civ5-cli.exe join --room friday-civ --player FriendName --launch
+```
+
+### 4. Verify Live Connectivity Anytime
+```powershell
+.\dist\civ5-cli.exe test-tunnel
+```
+This spins up two simulated Civ 5 peers against the live AWS Lambda endpoint, verifies STUN candidate discovery, direct UDP hole punching (`DIRECT_P2P`), Civ 5 LAN discovery broadcast/reply (`62900`), and game UDP delivery (`62056`).
+
+## Optional: Deploy Your Own Dedicated AWS Lambda Stack
+
+Civ5TurboNet ships with the full pure-Rust ARM64 AWS Lambda implementation (`lambda/civ5-signaling/`) and SAM template (`lambda/template.yaml`). If you ever want your own dedicated endpoint:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\lambda\deploy.ps1 -Region eu-west-1
+.\dist\civ5-cli.exe install --server-url "wss://<your-api-id>.execute-api.eu-west-1.amazonaws.com/prod"
+```
+
+## Optional: Legacy Self-Hosted `civ5-relay.exe` Mode
+
+If you ever prefer a self-hosted UDP relay server on a VPS instead of AWS Lambda:
 ```powershell
 .\dist\civ5-relay.exe --bind 0.0.0.0:27055 --status 127.0.0.1:27056
+.\dist\civ5-cli.exe host --room FRIDAY-CIV --relay 203.0.113.10:27055 --player HostName --launch
+.\dist\civ5-cli.exe join --room FRIDAY-CIV --relay 203.0.113.10:27055 --player Friend --launch
 ```
-Check live connected rooms & peers at `http://127.0.0.1:27056/status`.
-
-### 2. Install Civ5TurboNet on Each Player's PC
-```powershell
-.\dist\civ5-cli.exe install
-```
-
-### 3. Configure Room & Launch
-**Host (with optional one-click 43-Civ 2× Giant Earth preset):**
-```powershell
-# Auto-apply 2x Giant Earth, 43 Major Civs (1 Host + 1 Open friend slot + 41 AI), 20 City-States:
-.\dist\civ5-cli.exe host --room FRIDAY-CIV --relay 203.0.113.10:27055 --player HostName --preset earth2x-43 --open-slots 1 --launch
-
-# Or customize AI / open / City-State counts directly:
-.\dist\civ5-cli.exe host --room FRIDAY-CIV --relay 203.0.113.10:27055 --player HostName --ai-slots 40 --open-slots 2 --city-states 20 --launch
-```
-**Other Players:**
-```powershell
-.\dist\civ5-cli.exe join --room FRIDAY-CIV --relay 203.0.113.10:27055 --player Player2 --password optionalpass --launch
-```
-
-### 4. In-Game (One-Click 43-Civ Auto-Fill)
-- **Host**: Multiplayer → **Local Network** → **Host Game**:
-  - Click **`2x Earth (43 Civs)`** (or adjust the **Major Civs: 2–43** slider), or let `--preset earth2x-43` apply automatically.
-  - Inside the **Staging Room**:
-    - Click **`Fill 43 AI`** to populate all remaining open slots up to 43 Major Civs with AI (connected human friends stay untouched) and set City-States to 20.
-    - Left-click **`+Open Slot`** to open an AI slot at the top of the list for a friend to join (right-click to reset all AI slots back to Open).
-- **Clients**: Multiplayer → **Local Network** → the Host's game appears in the LAN Games list → **Join**.
-
-## Crash & Desync Recovery
-
-If a crash or desync occurs mid-match:
-1. Run `.\dist\civ5-cli.exe analyze-crash` on the affected player's PC.
-2. Check `Sync seeds` (`Soren`, `Map`, `Checksum`) in the `.jsonl` logs (`SYNC` subsystem) to verify the exact turn where any desync occurred.
-3. Host re-hosts in **Local Network -> Load Game** using the autosave path printed by `last_session_recovery.json`, and all players rejoin in the same room.

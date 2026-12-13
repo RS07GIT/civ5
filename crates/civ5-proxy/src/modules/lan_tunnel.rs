@@ -1,16 +1,20 @@
-//! Robust LAN-over-Internet Multiplayer Tunnel (C&C / CnCNet style).
+//! Seamless LAN-over-Internet Multiplayer Tunnel (AWS Lambda Serverless + Direct STUN/UDP P2P).
 //!
 //! Civ 5 runs in its native local LAN Multiplayer mode (verified via decompilation of
 //! `CivilizationV_DX11.exe` at `0x432b50`–`0x43ed12`):
-//!   - Host binds UDP listener in `62900..=62999` (`FUN_004334c0`)
-//!   - Client broadcasts discovery probes to `255.255.255.255:62900..=62999` (`FUN_00433610`)
+//!   - Host binds UDP listener in `62900..=62999` (`FUN_004334c0`) and game socket on `62056` (`0xf268`)
+//!   - Client broadcasts `"REQ\0Fire"` discovery probes to `255.255.255.255:62900..=62999` (`FUN_00433610`)
+//!   - Host replies `"RPLYFire"` directly to client's `from_addr`; client connects to `<host_ip>:62056`
 //!   - Game traffic uses non-blocking UDP `WSASendTo` (`0x43ea40`) & `WSARecvFrom` (`0x43eae0`)
 //!
 //! This module intercepts Civ 5's `WS2_32.dll` IAT calls to:
 //!   1. Permanently fix the Windows `SIO_UDP_CONNRESET` (10054) 5-second stall & peer-drop bug (`0x43eae0`)
-//!   2. Tunnel LAN discovery broadcasts + virtual subnet (`10.205.0.0/16`) peer packets over Internet via `civ5-relay`
-//!   3. Apply redundant transmission + 256-packet sliding-window deduplication for small critical control/sync packets
-//!   4. Survive transient ISP blips via persistent `session_token` identity & automatic relay heartbeats/reconnects
+//!   2. In `"serverless"` mode (default, matching `kw-lan-installer`'s AWS Lambda design):
+//!      - Connects automatically to the live AWS API Gateway WebSocket + ARM64 Lambda (`wss://...`)
+//!      - Joins the room and receives a virtual LAN IP (`10.250.0.x`) with zero port forwarding / zero IPs
+//!      - Punches direct STUN/UDP peer-to-peer tunnels (`DIRECT_P2P`) with automatic `WS_RELAY` fallback
+//!   3. In `"relay"` mode (legacy): tunnels over `10.205.0.0/16` via standalone `civ5-relay.exe`
+//!   4. Applies redundant transmission + 256-packet sliding-window deduplication for small critical sync packets
 
 #![allow(non_snake_case)]
 
@@ -25,13 +29,14 @@ use crate::win32::{
 };
 use civ5_protocol::wire::fnv1a_64;
 use civ5_protocol::{
-    is_broadcast_ipv4, peer_id_from_virtual_ip, virtual_ip_from_peer_id, PacketFlags,
-    SeqDeduplicator, TunnelPacket, TurboNetConfig,
+    is_broadcast_ipv4, is_serverless_virtual_ip, peer_id_from_virtual_ip, virtual_ip_from_peer_id,
+    PacketFlags, SeqDeduplicator, ServerlessTunnel, ServerlessTunnelConfig, TunnelPacket,
+    TurboNetConfig, DEFAULT_SERVERLESS_URL, DEFAULT_STUN_SERVERS,
 };
 use std::collections::{HashMap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const MAX_INBOUND_QUEUE_PER_SOCKET: usize = 512;
@@ -93,7 +98,7 @@ struct TrackedSocket {
     inbound: VecDeque<InboundDatagram>,
 }
 
-struct TunnelRuntime {
+struct LegacyRelayState {
     relay_socket: OnceLock<UdpSocket>,
     relay_addr: SocketAddr,
     room_code: String,
@@ -104,18 +109,30 @@ struct TunnelRuntime {
     next_seq: AtomicU32,
     critical_redundancy: u8,
     critical_max_bytes: usize,
-    discovery_port_start: u16,
-    discovery_port_end: u16,
     heartbeat_interval_ms: u64,
     reconnect_grace_ms: u64,
     net_stats_interval_sec: u64,
+    last_rtt_ms: AtomicU32,
+    dedup_drops: AtomicU64,
+    dedup: Mutex<HashMap<(u16, u16), SeqDeduplicator>>,
+}
+
+enum TunnelBackend {
+    Serverless {
+        cfg: ServerlessTunnelConfig,
+        handle: OnceLock<Arc<ServerlessTunnel>>,
+    },
+    LegacyRelay(LegacyRelayState),
+}
+
+struct TunnelRuntime {
+    backend: TunnelBackend,
+    discovery_port_start: u16,
+    discovery_port_end: u16,
     tx_packets: AtomicU64,
     rx_packets: AtomicU64,
-    dedup_drops: AtomicU64,
     connreset_suppressed: AtomicU64,
-    last_rtt_ms: AtomicU32,
     sockets: Mutex<HashMap<SOCKET, TrackedSocket>>,
-    dedup: Mutex<HashMap<(u16, u16), SeqDeduplicator>>,
 }
 
 static RUNTIME: OnceLock<TunnelRuntime> = OnceLock::new();
@@ -137,50 +154,99 @@ impl HookModule for LanTunnelModule {
         TUNNEL_ENABLED.store(mp.enabled, Ordering::Relaxed);
         SHUTDOWN.store(false, Ordering::Relaxed);
 
-        if mp.enabled {
-            let relay_addr: SocketAddr = mp
-                .relay_addr
-                .parse()
-                .map_err(|e| format!("Invalid multiplayer.relay_addr '{}': {e}", mp.relay_addr))?;
+        let use_legacy_relay = mp.mode.eq_ignore_ascii_case("relay");
+        let mode_label = if !mp.enabled {
+            "disabled"
+        } else if use_legacy_relay {
+            "relay"
+        } else {
+            "serverless"
+        };
 
-            // Derive deterministic-per-run random session token
-            let seed_str = format!(
-                "{}:{}:{}:{}",
-                unix_ms_now(),
-                std::process::id(),
-                mp.room_code,
-                mp.player_name
-            );
-            let session_token = fnv1a_64(seed_str.as_bytes());
-            let password_hash = if mp.room_password.is_empty() {
-                0
+        if mp.enabled {
+            let backend = if use_legacy_relay {
+                let relay_addr: SocketAddr = mp.relay_addr.parse().map_err(|e| {
+                    format!("Invalid multiplayer.relay_addr '{}': {e}", mp.relay_addr)
+                })?;
+
+                let seed_str = format!(
+                    "{}:{}:{}:{}",
+                    unix_ms_now(),
+                    std::process::id(),
+                    mp.room_code,
+                    mp.player_name
+                );
+                let session_token = fnv1a_64(seed_str.as_bytes());
+                let password_hash = if mp.room_password.is_empty() {
+                    0
+                } else {
+                    fnv1a_64(mp.room_password.as_bytes())
+                };
+
+                TunnelBackend::LegacyRelay(LegacyRelayState {
+                    relay_socket: OnceLock::new(),
+                    relay_addr,
+                    room_code: mp.room_code.clone(),
+                    password_hash,
+                    player_name: mp.player_name.clone(),
+                    session_token,
+                    assigned_peer_id: AtomicU16::new(0),
+                    next_seq: AtomicU32::new(1),
+                    critical_redundancy: mp.critical_packet_redundancy.clamp(1, 4),
+                    critical_max_bytes: mp.critical_packet_max_bytes,
+                    heartbeat_interval_ms: mp.heartbeat_interval_ms.max(250),
+                    reconnect_grace_ms: mp.reconnect_grace_ms.max(3000),
+                    net_stats_interval_sec: mp.net_stats_interval_sec,
+                    last_rtt_ms: AtomicU32::new(0),
+                    dedup_drops: AtomicU64::new(0),
+                    dedup: Mutex::new(HashMap::new()),
+                })
             } else {
-                fnv1a_64(mp.room_password.as_bytes())
+                let server_url = if mp.server_url.trim().is_empty() {
+                    DEFAULT_SERVERLESS_URL.to_string()
+                } else {
+                    mp.server_url.trim().to_string()
+                };
+                let stun_servers = if mp.stun_servers.trim().is_empty() {
+                    DEFAULT_STUN_SERVERS.to_string()
+                } else {
+                    mp.stun_servers.trim().to_string()
+                };
+                let player_name = if mp.player_name.trim().is_empty() || mp.player_name == "Player" {
+                    std::env::var("USERNAME").unwrap_or_else(|_| "Player".to_string())
+                } else {
+                    mp.player_name.clone()
+                };
+
+                TunnelBackend::Serverless {
+                    cfg: ServerlessTunnelConfig {
+                        server_url,
+                        room: mp.room_code.clone(),
+                        secret: if mp.room_password.is_empty() {
+                            None
+                        } else {
+                            Some(mp.room_password.clone())
+                        },
+                        player_name,
+                        stun_servers,
+                        critical_redundancy: mp.critical_packet_redundancy.clamp(1, 4),
+                        critical_max_bytes: mp.critical_packet_max_bytes,
+                        discovery_port_start: mp.lan_discovery_port_start,
+                        discovery_port_end: mp.lan_discovery_port_end,
+                        net_stats_interval_sec: mp.net_stats_interval_sec,
+                    },
+                    handle: OnceLock::new(),
+                }
             };
 
             let rt = TunnelRuntime {
-                relay_socket: OnceLock::new(),
-                relay_addr,
-                room_code: mp.room_code.clone(),
-                password_hash,
-                player_name: mp.player_name.clone(),
-                session_token,
-                assigned_peer_id: AtomicU16::new(0),
-                next_seq: AtomicU32::new(1),
-                critical_redundancy: mp.critical_packet_redundancy.clamp(1, 4),
-                critical_max_bytes: mp.critical_packet_max_bytes,
+                backend,
                 discovery_port_start: mp.lan_discovery_port_start,
                 discovery_port_end: mp.lan_discovery_port_end,
-                heartbeat_interval_ms: mp.heartbeat_interval_ms.max(250),
-                reconnect_grace_ms: mp.reconnect_grace_ms.max(3000),
-                net_stats_interval_sec: mp.net_stats_interval_sec,
                 tx_packets: AtomicU64::new(0),
                 rx_packets: AtomicU64::new(0),
-                dedup_drops: AtomicU64::new(0),
                 connreset_suppressed: AtomicU64::new(0),
-                last_rtt_ms: AtomicU32::new(0),
                 sockets: Mutex::new(HashMap::new()),
-                dedup: Mutex::new(HashMap::new()),
             };
 
             let _ = RUNTIME.set(rt);
@@ -272,18 +338,26 @@ impl HookModule for LanTunnelModule {
             }
         }
 
+        let endpoint_desc = if use_legacy_relay {
+            mp.relay_addr.as_str()
+        } else if mp.server_url.trim().is_empty() {
+            DEFAULT_SERVERLESS_URL
+        } else {
+            mp.server_url.as_str()
+        };
+
         logger::info(
             "NET",
             &format!(
-                "WS2_32 hooks installed ({hooked_count}/8 active; tunnel_enabled={}, fix_udp_connreset={}, relay={}, room={})",
-                mp.enabled, mp.fix_udp_connreset, mp.relay_addr, mp.room_code
+                "WS2_32 hooks installed ({hooked_count}/8 active; mode={mode_label}, fix_udp_connreset={}, endpoint={}, room='{}')",
+                mp.fix_udp_connreset, endpoint_desc, mp.room_code
             ),
         );
 
         if mp.enabled {
             let _ = std::thread::Builder::new()
                 .name("civ5-lan-tunnel".into())
-                .spawn(tunnel_worker_loop);
+                .spawn(tunnel_worker_entry);
         }
 
         Ok(())
@@ -292,14 +366,23 @@ impl HookModule for LanTunnelModule {
     fn shutdown(&self) {
         SHUTDOWN.store(true, Ordering::Relaxed);
         if let Some(rt) = RUNTIME.get() {
-            let pid = rt.assigned_peer_id.load(Ordering::Relaxed);
-            if pid != 0 {
-                if let Some(sock) = rt.relay_socket.get() {
-                    let pkt = TunnelPacket::LeaveRoom {
-                        peer_id: pid,
-                        session_token: rt.session_token,
-                    };
-                    let _ = sock.send_to(&pkt.encode(), rt.relay_addr);
+            match &rt.backend {
+                TunnelBackend::Serverless { handle, .. } => {
+                    if let Some(sl) = handle.get() {
+                        sl.shutdown();
+                    }
+                }
+                TunnelBackend::LegacyRelay(relay) => {
+                    let pid = relay.assigned_peer_id.load(Ordering::Relaxed);
+                    if pid != 0 {
+                        if let Some(sock) = relay.relay_socket.get() {
+                            let pkt = TunnelPacket::LeaveRoom {
+                                peer_id: pid,
+                                session_token: relay.session_token,
+                            };
+                            let _ = sock.send_to(&pkt.encode(), relay.relay_addr);
+                        }
+                    }
                 }
             }
         }
@@ -357,34 +440,78 @@ fn write_sockaddr_in(addr: *mut SOCKADDR, addrlen: *mut i32, ip: Ipv4Addr, port:
     }
 }
 
-fn send_join_room(rt: &TunnelRuntime, sock: &UdpSocket) {
-    let pkt = TunnelPacket::JoinRoom {
-        session_token: rt.session_token,
-        room_code: rt.room_code.clone(),
-        password_hash: rt.password_hash,
-        player_name: rt.player_name.clone(),
-    };
-    let _ = sock.send_to(&pkt.encode(), rt.relay_addr);
-}
-
-fn tunnel_worker_loop() {
+fn tunnel_worker_entry() {
     let Some(rt) = RUNTIME.get() else {
         return;
     };
 
-    // Bind the relay UDP socket outside DllMain (never call Winsock under the Windows loader lock)
+    // Wait briefly so Civ 5 finishes loader lock / WSAStartup before opening WinHTTP / UDP sockets.
+    std::thread::sleep(Duration::from_millis(250));
+    if SHUTDOWN.load(Ordering::Relaxed) {
+        return;
+    }
+
+    match &rt.backend {
+        TunnelBackend::Serverless { cfg, handle } => {
+            let on_inbound = Arc::new(|pkt: civ5_protocol::InboundLanPacket| {
+                if let Some(rt) = RUNTIME.get() {
+                    enqueue_inbound(
+                        rt,
+                        pkt.src_ip,
+                        pkt.src_port,
+                        pkt.dst_port,
+                        pkt.payload,
+                        pkt.is_broadcast,
+                    );
+                }
+            });
+            let on_log = Arc::new(|level: &str, msg: &str| {
+                match level {
+                    "WARN" => logger::warn("NET", msg),
+                    "ERROR" => logger::error("NET", msg),
+                    "DEBUG" => logger::debug("NET", msg),
+                    _ => logger::info("NET", msg),
+                }
+                if msg.contains("Connected to AWS Lambda room")
+                    || msg.contains("joined room")
+                    || msg.contains("DIRECT_P2P UDP tunnel active")
+                    || msg.contains("left room")
+                {
+                    update_net_event(msg.to_string());
+                }
+            });
+            let sl = ServerlessTunnel::start(cfg.clone(), on_inbound, on_log);
+            let _ = handle.set(sl);
+        }
+        TunnelBackend::LegacyRelay(relay) => {
+            legacy_relay_worker_loop(rt, relay);
+        }
+    }
+}
+
+fn send_join_room(relay: &LegacyRelayState, sock: &UdpSocket) {
+    let pkt = TunnelPacket::JoinRoom {
+        session_token: relay.session_token,
+        room_code: relay.room_code.clone(),
+        password_hash: relay.password_hash,
+        player_name: relay.player_name.clone(),
+    };
+    let _ = sock.send_to(&pkt.encode(), relay.relay_addr);
+}
+
+fn legacy_relay_worker_loop(rt: &TunnelRuntime, relay: &LegacyRelayState) {
     let sock = match UdpSocket::bind("0.0.0.0:0") {
         Ok(s) => {
             let _ = s.set_read_timeout(Some(Duration::from_millis(50)));
             let _ = s.set_write_timeout(Some(Duration::from_millis(50)));
-            let _ = rt.relay_socket.set(s);
-            match rt.relay_socket.get() {
+            let _ = relay.relay_socket.set(s);
+            match relay.relay_socket.get() {
                 Some(bound) => bound,
                 None => return,
             }
         }
         Err(e) => {
-            logger::error("NET", &format!("Failed to bind tunnel UDP socket: {e}"));
+            logger::error("NET", &format!("Failed to bind legacy relay UDP socket: {e}"));
             return;
         }
     };
@@ -392,11 +519,11 @@ fn tunnel_worker_loop() {
     logger::info(
         "NET",
         &format!(
-            "LAN-over-Internet tunnel connecting to relay {} (room='{}', player='{}')",
-            rt.relay_addr, rt.room_code, rt.player_name
+            "LAN-over-Internet legacy relay connecting to {} (room='{}', player='{}')",
+            relay.relay_addr, relay.room_code, relay.player_name
         ),
     );
-    send_join_room(rt, sock);
+    send_join_room(relay, sock);
 
     let mut recv_buf = vec![0u8; 65536];
     let mut last_hb = Instant::now();
@@ -404,67 +531,65 @@ fn tunnel_worker_loop() {
     let mut last_stats = Instant::now();
 
     while !SHUTDOWN.load(Ordering::Relaxed) {
-        // 1. Poll incoming relay packets
         match sock.recv_from(&mut recv_buf) {
             Ok((n, _from)) if n >= 6 => {
                 last_relay_rx = Instant::now();
                 if let Ok(pkt) = TunnelPacket::decode(&recv_buf[..n]) {
-                    handle_relay_packet(rt, pkt);
+                    handle_relay_packet(rt, relay, pkt);
                 }
             }
             _ => {}
         }
 
-        // 2. Periodic heartbeat / auto-reconnect
         let now = Instant::now();
-        if now.duration_since(last_hb).as_millis() as u64 >= rt.heartbeat_interval_ms {
+        if now.duration_since(last_hb).as_millis() as u64 >= relay.heartbeat_interval_ms {
             last_hb = now;
-            let pid = rt.assigned_peer_id.load(Ordering::Relaxed);
+            let pid = relay.assigned_peer_id.load(Ordering::Relaxed);
             let since_rx_ms = now.duration_since(last_relay_rx).as_millis() as u64;
-            if pid == 0 || since_rx_ms >= rt.reconnect_grace_ms / 3 {
+            if pid == 0 || since_rx_ms >= relay.reconnect_grace_ms / 3 {
                 if pid != 0 {
                     logger::warn(
                         "NET",
                         &format!(
                             "Relay quiet for {since_rx_ms}ms; sending transparent JoinRoom reconnect (token=0x{:016X})",
-                            rt.session_token
+                            relay.session_token
                         ),
                     );
                 }
-                send_join_room(rt, sock);
+                send_join_room(relay, sock);
             } else {
                 let hb = TunnelPacket::Heartbeat {
                     peer_id: pid,
-                    session_token: rt.session_token,
+                    session_token: relay.session_token,
                     client_timestamp_ms: unix_ms_now(),
                     packets_sent: rt.tx_packets.load(Ordering::Relaxed) as u32,
-                    packets_dropped: rt.dedup_drops.load(Ordering::Relaxed) as u32,
+                    packets_dropped: relay.dedup_drops.load(Ordering::Relaxed) as u32,
                 };
-                let _ = sock.send_to(&hb.encode(), rt.relay_addr);
+                let _ = sock.send_to(&hb.encode(), relay.relay_addr);
             }
         }
 
-        // 3. Periodic structured network stats
-        if rt.net_stats_interval_sec > 0
-            && now.duration_since(last_stats).as_secs() >= rt.net_stats_interval_sec
+        if relay.net_stats_interval_sec > 0
+            && now.duration_since(last_stats).as_secs() >= relay.net_stats_interval_sec
         {
             last_stats = now;
-            let pid = rt.assigned_peer_id.load(Ordering::Relaxed);
+            let pid = relay.assigned_peer_id.load(Ordering::Relaxed);
             let vip = virtual_ip_from_peer_id(pid)
                 .map(|ip| ip.to_string())
                 .unwrap_or_else(|| "unassigned".to_string());
             let tx = rt.tx_packets.load(Ordering::Relaxed);
             let rx = rt.rx_packets.load(Ordering::Relaxed);
-            let dup = rt.dedup_drops.load(Ordering::Relaxed);
-            let rtt = rt.last_rtt_ms.load(Ordering::Relaxed);
+            let dup = relay.dedup_drops.load(Ordering::Relaxed);
+            let rtt = relay.last_rtt_ms.load(Ordering::Relaxed);
             let cr = rt.connreset_suppressed.load(Ordering::Relaxed);
             logger::log_event(
                 logger::LogLevel::Info,
                 "NET",
                 &format!(
-                    "Tunnel stats: peer_id={pid} ({vip}) rtt={rtt}ms tx={tx} rx={rx} dedup_drops={dup} connreset_fixed={cr}"
+                    "Relay tunnel stats: peer_id={pid} ({vip}) rtt={rtt}ms tx={tx} rx={rx} dedup_drops={dup} connreset_fixed={cr}"
                 ),
                 Some(serde_json::json!({
+                    "mode": "relay",
                     "peer_id": pid,
                     "virtual_ip": vip,
                     "rtt_ms": rtt,
@@ -478,17 +603,17 @@ fn tunnel_worker_loop() {
     }
 }
 
-fn handle_relay_packet(rt: &TunnelRuntime, pkt: TunnelPacket) {
+fn handle_relay_packet(rt: &TunnelRuntime, relay: &LegacyRelayState, pkt: TunnelPacket) {
     match pkt {
         TunnelPacket::JoinAck {
             peer_id,
             virtual_ip,
             peers,
         } => {
-            let prev = rt.assigned_peer_id.swap(peer_id, Ordering::SeqCst);
+            let prev = relay.assigned_peer_id.swap(peer_id, Ordering::SeqCst);
             let msg = format!(
                 "Joined room '{}' as peer_id={peer_id} virtual_ip={virtual_ip} (room_peers={})",
-                rt.room_code,
+                relay.room_code,
                 peers.len()
             );
             if prev != peer_id {
@@ -504,7 +629,8 @@ fn handle_relay_packet(rt: &TunnelRuntime, pkt: TunnelPacket) {
         } => {
             let now = unix_ms_now();
             if now >= client_timestamp_ms {
-                rt.last_rtt_ms
+                relay
+                    .last_rtt_ms
                     .store((now - client_timestamp_ms).min(60_000) as u32, Ordering::Relaxed);
             }
         }
@@ -513,7 +639,11 @@ fn handle_relay_packet(rt: &TunnelRuntime, pkt: TunnelPacket) {
                 .iter()
                 .map(|p| format!("{}({})", p.player_name, p.virtual_ip))
                 .collect();
-            let msg = format!("Room peers updated ({}): [{}]", peers.len(), summary.join(", "));
+            let msg = format!(
+                "Room peers updated ({}): [{}]",
+                peers.len(),
+                summary.join(", ")
+            );
             logger::info("NET", &msg);
             update_net_event(msg);
         }
@@ -525,10 +655,10 @@ fn handle_relay_packet(rt: &TunnelRuntime, pkt: TunnelPacket) {
             payload,
             ..
         } => {
-            if src_peer_id == rt.assigned_peer_id.load(Ordering::Relaxed) {
+            if src_peer_id == relay.assigned_peer_id.load(Ordering::Relaxed) {
                 return;
             }
-            if !accept_seq(rt, src_peer_id, src_port, seq) {
+            if !accept_relay_seq(relay, src_peer_id, src_port, seq) {
                 return;
             }
             let Some(src_ip) = virtual_ip_from_peer_id(src_peer_id) else {
@@ -544,7 +674,7 @@ fn handle_relay_packet(rt: &TunnelRuntime, pkt: TunnelPacket) {
             payload,
             ..
         } => {
-            if !accept_seq(rt, src_peer_id, src_port, seq) {
+            if !accept_relay_seq(relay, src_peer_id, src_port, seq) {
                 return;
             }
             let Some(src_ip) = virtual_ip_from_peer_id(src_peer_id) else {
@@ -556,11 +686,11 @@ fn handle_relay_packet(rt: &TunnelRuntime, pkt: TunnelPacket) {
     }
 }
 
-fn accept_seq(rt: &TunnelRuntime, src_peer_id: u16, src_port: u16, seq: u32) -> bool {
-    if let Ok(mut map) = rt.dedup.lock() {
+fn accept_relay_seq(relay: &LegacyRelayState, src_peer_id: u16, src_port: u16, seq: u32) -> bool {
+    if let Ok(mut map) = relay.dedup.lock() {
         let dedup = map.entry((src_peer_id, src_port)).or_default();
         if !dedup.accept(seq) {
-            rt.dedup_drops.fetch_add(1, Ordering::Relaxed);
+            relay.dedup_drops.fetch_add(1, Ordering::Relaxed);
             return false;
         }
     }
@@ -580,7 +710,7 @@ fn enqueue_inbound(
         return;
     };
 
-    // 1. Exact bound port match
+    // 1. Exact bound port match (or discovery range match for broadcasts)
     let mut delivered = false;
     for ts in socks.values_mut() {
         if !ts.is_udp {
@@ -626,17 +756,7 @@ fn enqueue_inbound(
     }
 }
 
-fn try_send_via_tunnel(s: SOCKET, dst_ip: Ipv4Addr, dst_port: u16, payload: &[u8]) -> Option<bool> {
-    if !TUNNEL_ENABLED.load(Ordering::Relaxed) {
-        return None;
-    }
-    let rt = RUNTIME.get()?;
-    let sock = rt.relay_socket.get()?;
-    let my_peer_id = rt.assigned_peer_id.load(Ordering::Relaxed);
-    if my_peer_id == 0 {
-        return None;
-    }
-
+fn resolve_socket_src_port(rt: &TunnelRuntime, s: SOCKET) -> u16 {
     let mut src_port = rt
         .sockets
         .lock()
@@ -668,7 +788,8 @@ fn try_send_via_tunnel(s: SOCKET, dst_ip: Ipv4Addr, dst_port: u16, payload: &[u8
                     );
                 }
                 sa_len = std::mem::size_of::<SOCKADDR_IN>() as INT;
-                if getsockname(s, (&mut sa as *mut SOCKADDR_IN) as *mut SOCKADDR, &mut sa_len) == 0 {
+                if getsockname(s, (&mut sa as *mut SOCKADDR_IN) as *mut SOCKADDR, &mut sa_len) == 0
+                {
                     src_port = u16::from_be(sa.sin_port);
                 }
             } else {
@@ -686,70 +807,123 @@ fn try_send_via_tunnel(s: SOCKET, dst_ip: Ipv4Addr, dst_port: u16, payload: &[u8
             }
         }
     }
+    src_port
+}
 
-    // Case A: Virtual LAN unicast peer (10.205.0.x) — fully intercepted!
-    if let Some(dst_peer_id) = peer_id_from_virtual_ip(dst_ip) {
-        let seq = rt.next_seq.fetch_add(1, Ordering::Relaxed);
-        let is_critical = payload.len() <= rt.critical_max_bytes;
-        let copies = if is_critical {
-            rt.critical_redundancy
-        } else {
-            1
-        };
-        let flags = if is_critical && copies > 1 {
-            PacketFlags::CRITICAL_REDUNDANT
-        } else {
-            PacketFlags::NONE
-        };
-        let pkt = TunnelPacket::LanUnicast {
-            src_peer_id: my_peer_id,
-            dst_peer_id,
-            src_port,
-            dst_port,
-            seq,
-            flags,
-            payload: payload.to_vec(),
-        };
-        let encoded = pkt.encode();
-        for _ in 0..copies {
-            let _ = sock.send_to(&encoded, rt.relay_addr);
-        }
-        rt.tx_packets.fetch_add(1, Ordering::Relaxed);
-        return Some(true); // Fully handled — do NOT send to physical NIC
+fn try_send_via_tunnel(s: SOCKET, dst_ip: Ipv4Addr, dst_port: u16, payload: &[u8]) -> Option<bool> {
+    if !TUNNEL_ENABLED.load(Ordering::Relaxed) {
+        return None;
     }
+    let rt = RUNTIME.get()?;
 
-    // Case B: LAN discovery broadcast (255.255.255.255:62900..=62999 or subnet broadcast)
-    if is_broadcast_ipv4(dst_ip) {
-        // Civ 5 scans all 100 ports (62900..62999) in a tight loop (`FUN_00433610`);
-        // forward only the primary discovery port (62900) plus non-scan broadcasts to avoid 100x amplification!
-        let is_discovery_scan =
-            dst_port > rt.discovery_port_start && dst_port <= rt.discovery_port_end;
-        if !is_discovery_scan {
-            let seq = rt.next_seq.fetch_add(1, Ordering::Relaxed);
-            let pkt = TunnelPacket::LanBroadcast {
-                src_peer_id: my_peer_id,
-                src_port,
-                dst_port,
-                seq,
-                flags: PacketFlags::DISCOVERY,
-                payload: payload.to_vec(),
-            };
-            let _ = sock.send_to(&pkt.encode(), rt.relay_addr);
-            let tx_n = rt.tx_packets.fetch_add(1, Ordering::Relaxed) + 1;
-            if tx_n <= 5 || tx_n % 50 == 0 {
-                logger::info(
-                    "NET",
-                    &format!(
-                        "Tunneled LAN broadcast #{tx_n} to relay ({dst_ip}:{dst_port}, src_port={src_port}, {} bytes)",
-                        payload.len()
-                    ),
-                );
+    match &rt.backend {
+        TunnelBackend::Serverless { handle, .. } => {
+            let sl = handle.get()?;
+            let _my_ip = sl.my_virtual_ip()?;
+
+            // Case A: Virtual LAN unicast peer (10.250.0.x) — fully intercepted!
+            if is_serverless_virtual_ip(dst_ip) {
+                let src_port = resolve_socket_src_port(rt, s);
+                if sl.send_unicast(dst_ip, src_port, dst_port, payload) {
+                    rt.tx_packets.fetch_add(1, Ordering::Relaxed);
+                }
+                return Some(true); // Fully handled — do NOT send to physical NIC
             }
-        }
-        return Some(false); // Also allow real local LAN broadcast to proceed
-    }
 
-    None
+            // Case B: LAN discovery broadcast (255.255.255.255:62900..=62999 or subnet broadcast)
+            if is_broadcast_ipv4(dst_ip) {
+                let is_discovery_scan =
+                    dst_port > rt.discovery_port_start && dst_port <= rt.discovery_port_end;
+                if !is_discovery_scan {
+                    let src_port = resolve_socket_src_port(rt, s);
+                    if sl.send_broadcast(src_port, dst_port, payload) {
+                        let tx_n = rt.tx_packets.fetch_add(1, Ordering::Relaxed) + 1;
+                        if tx_n <= 5 || tx_n % 50 == 0 {
+                            logger::info(
+                                "NET",
+                                &format!(
+                                    "Tunneled LAN broadcast #{tx_n} via serverless LAN ({dst_ip}:{dst_port}, src_port={src_port}, {} bytes)",
+                                    payload.len()
+                                ),
+                            );
+                        }
+                    }
+                }
+                return Some(false); // Also allow real local LAN broadcast to proceed
+            }
+            None
+        }
+        TunnelBackend::LegacyRelay(relay) => {
+            let sock = relay.relay_socket.get()?;
+            let my_peer_id = relay.assigned_peer_id.load(Ordering::Relaxed);
+            if my_peer_id == 0 {
+                return None;
+            }
+
+            // Case A: Legacy virtual LAN unicast peer (10.205.0.x) — fully intercepted!
+            if let Some(dst_peer_id) = peer_id_from_virtual_ip(dst_ip) {
+                let src_port = resolve_socket_src_port(rt, s);
+                let seq = relay.next_seq.fetch_add(1, Ordering::Relaxed);
+                let is_critical = payload.len() <= relay.critical_max_bytes;
+                let copies = if is_critical {
+                    relay.critical_redundancy
+                } else {
+                    1
+                };
+                let flags = if is_critical && copies > 1 {
+                    PacketFlags::CRITICAL_REDUNDANT
+                } else {
+                    PacketFlags::NONE
+                };
+                let pkt = TunnelPacket::LanUnicast {
+                    src_peer_id: my_peer_id,
+                    dst_peer_id,
+                    src_port,
+                    dst_port,
+                    seq,
+                    flags,
+                    payload: payload.to_vec(),
+                };
+                let encoded = pkt.encode();
+                for _ in 0..copies {
+                    let _ = sock.send_to(&encoded, relay.relay_addr);
+                }
+                rt.tx_packets.fetch_add(1, Ordering::Relaxed);
+                return Some(true);
+            }
+
+            // Case B: LAN discovery broadcast
+            if is_broadcast_ipv4(dst_ip) {
+                let is_discovery_scan =
+                    dst_port > rt.discovery_port_start && dst_port <= rt.discovery_port_end;
+                if !is_discovery_scan {
+                    let src_port = resolve_socket_src_port(rt, s);
+                    let seq = relay.next_seq.fetch_add(1, Ordering::Relaxed);
+                    let pkt = TunnelPacket::LanBroadcast {
+                        src_peer_id: my_peer_id,
+                        src_port,
+                        dst_port,
+                        seq,
+                        flags: PacketFlags::DISCOVERY,
+                        payload: payload.to_vec(),
+                    };
+                    let _ = sock.send_to(&pkt.encode(), relay.relay_addr);
+                    let tx_n = rt.tx_packets.fetch_add(1, Ordering::Relaxed) + 1;
+                    if tx_n <= 5 || tx_n % 50 == 0 {
+                        logger::info(
+                            "NET",
+                            &format!(
+                                "Tunneled LAN broadcast #{tx_n} to relay ({dst_ip}:{dst_port}, src_port={src_port}, {} bytes)",
+                                payload.len()
+                            ),
+                        );
+                    }
+                }
+                return Some(false);
+            }
+            None
+        }
+    }
 }
 
 fn pop_inbound_for_socket(s: SOCKET) -> Option<InboundDatagram> {
@@ -804,11 +978,17 @@ unsafe extern "system" fn hooked_bind(s: SOCKET, name: *const SOCKADDR, namelen:
     let orig: FnBind = std::mem::transmute(orig_ptr);
     let res = orig(s, name, namelen);
     if res == 0 {
-        if let (Some(rt), Some((_ip, mut port))) = (RUNTIME.get(), parse_sockaddr_in(name, namelen)) {
+        if let (Some(rt), Some((_ip, mut port))) = (RUNTIME.get(), parse_sockaddr_in(name, namelen))
+        {
             if port == 0 {
                 let mut bound_sa: SOCKADDR_IN = std::mem::zeroed();
                 let mut bound_len = std::mem::size_of::<SOCKADDR_IN>() as INT;
-                if getsockname(s, (&mut bound_sa as *mut SOCKADDR_IN) as *mut SOCKADDR, &mut bound_len) == 0 {
+                if getsockname(
+                    s,
+                    (&mut bound_sa as *mut SOCKADDR_IN) as *mut SOCKADDR,
+                    &mut bound_len,
+                ) == 0
+                {
                     port = u16::from_be(bound_sa.sin_port);
                 }
             }
@@ -892,7 +1072,10 @@ unsafe extern "system" fn hooked_recvfrom(
     }
     let orig: FnRecvFrom = std::mem::transmute(orig_ptr);
     let ret = orig(s, buf, len, flags, from, fromlen);
-    if ret == SOCKET_ERROR && FIX_CONNRESET.load(Ordering::Relaxed) && WSAGetLastError() == WSAECONNRESET {
+    if ret == SOCKET_ERROR
+        && FIX_CONNRESET.load(Ordering::Relaxed)
+        && WSAGetLastError() == WSAECONNRESET
+    {
         if let Some(rt) = RUNTIME.get() {
             rt.connreset_suppressed.fetch_add(1, Ordering::Relaxed);
         }
@@ -1000,7 +1183,10 @@ unsafe extern "system" fn hooked_wsa_recv_from(
         lp_overlapped,
         lp_completion_routine,
     );
-    if ret == SOCKET_ERROR && FIX_CONNRESET.load(Ordering::Relaxed) && WSAGetLastError() == WSAECONNRESET {
+    if ret == SOCKET_ERROR
+        && FIX_CONNRESET.load(Ordering::Relaxed)
+        && WSAGetLastError() == WSAECONNRESET
+    {
         if let Some(rt) = RUNTIME.get() {
             rt.connreset_suppressed.fetch_add(1, Ordering::Relaxed);
         }

@@ -4,6 +4,7 @@ mod map_scaler;
 
 use civ5_protocol::{
     CrashReport, HostPresetConfig, LogEntry, RecoveryManifest, TurboNetConfig, TurnTimingRecord,
+    DEFAULT_SERVERLESS_ROOM, DEFAULT_SERVERLESS_URL, DEFAULT_STUN_SERVERS,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -59,15 +60,18 @@ fn has_flag(args: &[String], flag: &str) -> bool {
 
 fn print_usage() {
     println!(
-        "civ5-cli — Civ5TurboNet Installer, Launcher & Diagnostics\n\n\
+        "civ5-cli — Civ5TurboNet Installer, Serverless LAN Launcher & Diagnostics\n\n\
          Commands:\n\
            status        [--game-dir PATH]\n\
-           install       [--game-dir PATH] [--dist-dir PATH] [--force-config]\n\
+           install       [--player NAME] [--room CODE] [--server-url URL] [--game-dir PATH]\n\
+                         [--dist-dir PATH] [--force-config]\n\
            uninstall     [--game-dir PATH]\n\
-           host          [--room CODE --relay HOST:PORT] [--player NAME] [--password PASS]\n\
+           host          [--room CODE] [--player NAME] [--password PASS] [--server-url URL | --relay HOST:PORT]\n\
                          [--preset earth2x-43|off] [--ai-slots N] [--open-slots N] [--city-states N]\n\
                          [--map FILE] [--no-auto-apply] [--game-dir PATH] [--launch]\n\
-           join          --room CODE --relay HOST:PORT [--player NAME] [--password PASS] [--game-dir PATH] [--launch]\n\
+           join          [--room CODE] [--player NAME] [--password PASS] [--server-url URL | --relay HOST:PORT]\n\
+                         [--game-dir PATH] [--launch]\n\
+           test-tunnel   [--room CODE] [--server-url URL] [--stun SERVERS]\n\
            analyze-crash [--log-dir PATH] [--game-dir PATH]\n\
            perf-report   [--log-dir PATH] [--game-dir PATH]\n\
            scale-map     <INPUT.Civ5Map> <OUTPUT.Civ5Map> [--area-scale F | --scale F | --width W --height H]\n\
@@ -106,10 +110,15 @@ fn cmd_status(args: &[String]) {
         if let Some(e) = err {
             println!("Config warning:     {e}");
         } else {
+            let endpoint = if cfg.multiplayer.mode.eq_ignore_ascii_case("relay") {
+                format!("relay={}", cfg.multiplayer.relay_addr)
+            } else {
+                format!("server_url={}", cfg.multiplayer.server_url)
+            };
             println!(
-                "Multiplayer tunnel: enabled={}, relay={}, room='{}', player='{}'",
+                "Multiplayer tunnel: enabled={}, mode={}, {endpoint}, room='{}', player='{}'",
                 cfg.multiplayer.enabled,
-                cfg.multiplayer.relay_addr,
+                cfg.multiplayer.mode,
                 cfg.multiplayer.room_code,
                 cfg.multiplayer.player_name
             );
@@ -246,8 +255,11 @@ fn cmd_install(args: &[String]) -> Result<(), String> {
     }
 
     let dst_proxy = game_dir.join(PROXY_DLL_NAME);
-    std::fs::copy(&src_proxy, &dst_proxy)
-        .map_err(|e| format!("Failed copying {PROXY_DLL_NAME}: {e}"))?;
+    std::fs::copy(&src_proxy, &dst_proxy).map_err(|e| {
+        format!(
+            "Failed copying {PROXY_DLL_NAME} (is CivilizationV_DX11.exe currently running? Close Civ 5 first): {e}"
+        )
+    })?;
     println!("[install] Installed {PROXY_DLL_NAME} -> {}", dst_proxy.display());
     let src_proxy_pdb = dist_dir.join("msimg32.pdb");
     if src_proxy_pdb.exists() {
@@ -266,8 +278,11 @@ fn cmd_install(args: &[String]) -> Result<(), String> {
                 .map_err(|e| format!("Failed backing up vanilla CvGameCore_Expansion2.dll: {e}"))?;
             println!("[install] Backed up pristine vanilla GameCore DLL -> {}", backup_gc.display());
         }
-        std::fs::copy(&src_gc, &dst_gc)
-            .map_err(|e| format!("Failed installing optimized CvGameCore_Expansion2.dll: {e}"))?;
+        std::fs::copy(&src_gc, &dst_gc).map_err(|e| {
+            format!(
+                "Failed installing optimized CvGameCore_Expansion2.dll (close Civ 5 first if running): {e}"
+            )
+        })?;
         println!("[install] Installed optimized CvGameCore_Expansion2.dll -> {}", dst_gc.display());
         let src_pdb = dist_dir.join("CvGameCore_Expansion2.pdb");
         if src_pdb.exists() {
@@ -301,14 +316,67 @@ fn cmd_install(args: &[String]) -> Result<(), String> {
     }
 
     let cfg_dst = game_dir.join("civ5-turbonet.toml");
+    let player_opt = find_arg(args, "--player");
+    let room_opt = find_arg(args, "--room");
+    let server_url_opt = find_arg(args, "--server-url");
+    let default_player = std::env::var("USERNAME").unwrap_or_else(|_| "Player".to_string());
+
     let active_cfg = if !cfg_dst.exists() || force_cfg {
-        let cfg = TurboNetConfig::default();
+        let mut cfg = TurboNetConfig::default();
+        cfg.multiplayer.player_name = player_opt.unwrap_or(default_player);
+        if let Some(r) = room_opt {
+            cfg.multiplayer.room_code = r;
+        }
+        if let Some(u) = server_url_opt {
+            cfg.multiplayer.server_url = u;
+        }
         cfg.save(&cfg_dst)?;
-        println!("[install] Wrote default config -> {}", cfg_dst.display());
+        println!(
+            "[install] Wrote seamless serverless config -> {} (room='{}', player='{}')",
+            cfg_dst.display(),
+            cfg.multiplayer.room_code,
+            cfg.multiplayer.player_name
+        );
         cfg
     } else {
-        println!("[install] Preserved existing config -> {}", cfg_dst.display());
-        TurboNetConfig::load_or_default(&cfg_dst).0
+        let (mut cfg, _) = TurboNetConfig::load_or_default(&cfg_dst);
+        let mut modified = false;
+        if cfg.multiplayer.is_legacy_v01_default() {
+            cfg.multiplayer.enabled = true;
+            cfg.multiplayer.mode = "serverless".to_string();
+            cfg.multiplayer.server_url = DEFAULT_SERVERLESS_URL.to_string();
+            cfg.multiplayer.stun_servers = DEFAULT_STUN_SERVERS.to_string();
+            cfg.multiplayer.room_code = DEFAULT_SERVERLESS_ROOM.to_string();
+            if cfg.multiplayer.player_name == "Player" {
+                cfg.multiplayer.player_name = default_player;
+            }
+            modified = true;
+            println!(
+                "[install] Upgraded v0.1 config to seamless AWS Lambda serverless LAN (room='{}')",
+                cfg.multiplayer.room_code
+            );
+        }
+        if let Some(p) = player_opt {
+            cfg.multiplayer.player_name = p;
+            modified = true;
+        }
+        if let Some(r) = room_opt {
+            cfg.multiplayer.room_code = r;
+            modified = true;
+        }
+        if let Some(u) = server_url_opt {
+            cfg.multiplayer.server_url = u;
+            cfg.multiplayer.mode = "serverless".to_string();
+            cfg.multiplayer.enabled = true;
+            modified = true;
+        }
+        if modified {
+            cfg.save(&cfg_dst)?;
+            println!("[install] Updated config -> {}", cfg_dst.display());
+        } else {
+            println!("[install] Preserved existing config -> {}", cfg_dst.display());
+        }
+        cfg
     };
 
     // Install Multiplayer Auto-Fill & 43-Civ Staging Room UI overlays (with pristine vanilla backup)
@@ -441,8 +509,9 @@ fn cmd_configure_mp(args: &[String], role: &str) -> Result<(), String> {
     let game_dir = detect_game_dir(find_arg(args, "--game-dir").as_deref());
     let room_opt = find_arg(args, "--room");
     let relay_opt = find_arg(args, "--relay");
-    let player = find_arg(args, "--player").unwrap_or_else(|| role.to_string());
-    let password = find_arg(args, "--password").unwrap_or_default();
+    let server_url_opt = find_arg(args, "--server-url");
+    let player_opt = find_arg(args, "--player");
+    let password_opt = find_arg(args, "--password");
 
     let cfg_path = game_dir.join("civ5-turbonet.toml");
     let (mut cfg, _) = TurboNetConfig::load_or_default(&cfg_path);
@@ -453,22 +522,52 @@ fn cmd_configure_mp(args: &[String], role: &str) -> Result<(), String> {
         false
     };
 
-    let configure_tunnel = room_opt.is_some() || relay_opt.is_some() || role == "join";
-    if configure_tunnel {
-        let room = room_opt.ok_or("Missing required --room CODE")?;
-        let relay = relay_opt.ok_or("Missing required --relay HOST:PORT")?;
-        cfg.multiplayer.enabled = true;
-        cfg.multiplayer.room_code = room.clone();
-        cfg.multiplayer.relay_addr = relay.clone();
-        cfg.multiplayer.player_name = player.clone();
-        cfg.multiplayer.room_password = password;
+    // Always enable multiplayer on `host` / `join`; default to seamless AWS Lambda serverless mode
+    // unless the user explicitly passes `--relay HOST:PORT` for legacy standalone `civ5-relay.exe`.
+    cfg.multiplayer.enabled = true;
+    if let Some(relay) = relay_opt {
+        cfg.multiplayer.mode = "relay".to_string();
+        cfg.multiplayer.relay_addr = relay;
+    } else {
+        cfg.multiplayer.mode = "serverless".to_string();
+        if let Some(url) = server_url_opt {
+            cfg.multiplayer.server_url = url;
+        } else if cfg.multiplayer.server_url.trim().is_empty() {
+            cfg.multiplayer.server_url = DEFAULT_SERVERLESS_URL.to_string();
+        }
+        if cfg.multiplayer.stun_servers.trim().is_empty() {
+            cfg.multiplayer.stun_servers = DEFAULT_STUN_SERVERS.to_string();
+        }
+    }
+
+    if let Some(room) = room_opt {
+        cfg.multiplayer.room_code = room;
+    } else if cfg.multiplayer.room_code.trim().is_empty()
+        || cfg.multiplayer.room_code == "CIV5-DEFAULT"
+    {
+        cfg.multiplayer.room_code = DEFAULT_SERVERLESS_ROOM.to_string();
+    }
+
+    if let Some(player) = player_opt {
+        cfg.multiplayer.player_name = player;
+    } else if cfg.multiplayer.player_name.trim().is_empty() || cfg.multiplayer.player_name == "Player" {
+        cfg.multiplayer.player_name =
+            std::env::var("USERNAME").unwrap_or_else(|_| role.to_string());
+    }
+
+    if let Some(pass) = password_opt {
+        cfg.multiplayer.room_password = pass;
+    }
+
+    if cfg.multiplayer.mode.eq_ignore_ascii_case("relay") {
         println!(
-            "[{role}] Configured LAN-over-Internet: room='{room}' relay='{relay}' player='{player}'"
+            "[{role}] Configured legacy relay LAN: room='{}' relay='{}' player='{}'",
+            cfg.multiplayer.room_code, cfg.multiplayer.relay_addr, cfg.multiplayer.player_name
         );
-    } else if !preset_updated {
-        return Err(
-            "Missing required --room CODE --relay HOST:PORT (or host preset flags like --preset earth2x-43 / --ai-slots N / --city-states N)"
-                .into(),
+    } else {
+        println!(
+            "[{role}] Configured seamless AWS Lambda serverless LAN: room='{}' endpoint='{}' player='{}'",
+            cfg.multiplayer.room_code, cfg.multiplayer.server_url, cfg.multiplayer.player_name
         );
     }
 
@@ -782,6 +881,173 @@ fn cmd_scale_map(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+fn cmd_test_tunnel(args: &[String]) -> Result<(), String> {
+    use civ5_protocol::{InboundLanPacket, ServerlessTunnel, ServerlessTunnelConfig};
+    use std::sync::{mpsc, Arc};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+    let server_url = find_arg(args, "--server-url")
+        .unwrap_or_else(|| DEFAULT_SERVERLESS_URL.to_string());
+    let stun_servers = find_arg(args, "--stun")
+        .unwrap_or_else(|| DEFAULT_STUN_SERVERS.to_string());
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let room = find_arg(args, "--room")
+        .unwrap_or_else(|| format!("civ5-selftest-{nonce}"));
+
+    println!("=== Civ5TurboNet Serverless AWS Lambda End-to-End Tunnel Test ===");
+    println!("Endpoint:     {server_url}");
+    println!("Room:         {room}");
+    println!("STUN servers: {stun_servers}");
+
+    let (host_tx, host_rx) = mpsc::channel::<InboundLanPacket>();
+    let (friend_tx, friend_rx) = mpsc::channel::<InboundLanPacket>();
+
+    let make_cfg = |name: &str| ServerlessTunnelConfig {
+        server_url: server_url.clone(),
+        room: room.clone(),
+        secret: None,
+        player_name: name.to_string(),
+        stun_servers: stun_servers.clone(),
+        critical_redundancy: 2,
+        critical_max_bytes: 256,
+        discovery_port_start: 62900,
+        discovery_port_end: 62999,
+        net_stats_interval_sec: 0,
+    };
+
+    let host = ServerlessTunnel::start(
+        make_cfg("SimHost"),
+        Arc::new(move |pkt| {
+            let _ = host_tx.send(pkt);
+        }),
+        Arc::new(|lvl, msg| println!("  [SimHost/{lvl}] {msg}")),
+    );
+    let friend = ServerlessTunnel::start(
+        make_cfg("SimFriend"),
+        Arc::new(move |pkt| {
+            let _ = friend_tx.send(pkt);
+        }),
+        Arc::new(|lvl, msg| println!("  [SimFriend/{lvl}] {msg}")),
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(12);
+    let (host_ip, friend_ip) = loop {
+        if let (Some(h), Some(f)) = (host.my_virtual_ip(), friend.my_virtual_ip()) {
+            let hsnap = host.snapshot();
+            let fsnap = friend.snapshot();
+            if !hsnap.peers.is_empty() && !fsnap.peers.is_empty() {
+                break (h, f);
+            }
+        }
+        if Instant::now() >= deadline {
+            host.shutdown();
+            friend.shutdown();
+            return Err("Timed out waiting for both peers to join AWS Lambda room".into());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+
+    // Wait briefly (up to 2.5s) for STUN/UDP hole punch to upgrade WS_RELAY -> DIRECT_P2P
+    let punch_deadline = Instant::now() + Duration::from_millis(2500);
+    while Instant::now() < punch_deadline {
+        let hsnap = host.snapshot();
+        let fsnap = friend.snapshot();
+        if hsnap.peers.iter().any(|p| p.transport == "DIRECT_P2P")
+            && fsnap.peers.iter().any(|p| p.transport == "DIRECT_P2P")
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    // 1. Simulate Civ 5 Client LAN discovery broadcast ("REQ\0Fire" -> 255.255.255.255:62900)
+    let discovery_probe = [0x00, 0x51, 0x45, 0x52, 0x65, 0x72, 0x69, 0x46]; // 0x52455100, 0x46697265 LE
+    assert!(friend.send_broadcast(54321, 62900, &discovery_probe));
+
+    let pkt_at_host = host_rx
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|_| "Host did not receive LAN discovery broadcast")?;
+    if pkt_at_host.src_ip != friend_ip
+        || pkt_at_host.src_port != 54321
+        || pkt_at_host.dst_port != 62900
+        || pkt_at_host.payload != discovery_probe
+    {
+        host.shutdown();
+        friend.shutdown();
+        return Err(format!("Unexpected discovery packet at host: {pkt_at_host:?}"));
+    }
+    println!(
+        "[PASS] 1/3 LAN Discovery broadcast (Friend {friend_ip}:54321 -> Host :62900 via {})",
+        if pkt_at_host.via_p2p { "DIRECT_P2P" } else { "WS_RELAY" }
+    );
+
+    // 2. Simulate Civ 5 Host LAN lobby reply ("RPLYFire" -> Friend virtual_ip:54321)
+    let lobby_reply = b"YLPReirFCIV5_2X_EARTH_43CIV_HOST";
+    assert!(host.send_unicast(pkt_at_host.src_ip, 62900, pkt_at_host.src_port, lobby_reply));
+
+    let pkt_at_friend = friend_rx
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|_| "Friend did not receive Host LAN lobby reply")?;
+    if pkt_at_friend.src_ip != host_ip
+        || pkt_at_friend.src_port != 62900
+        || pkt_at_friend.dst_port != 54321
+        || pkt_at_friend.payload != lobby_reply
+    {
+        host.shutdown();
+        friend.shutdown();
+        return Err(format!("Unexpected lobby reply at friend: {pkt_at_friend:?}"));
+    }
+    println!(
+        "[PASS] 2/3 Host LAN lobby reply   (Host {host_ip}:62900 -> Friend :54321 via {})",
+        if pkt_at_friend.via_p2p { "DIRECT_P2P" } else { "WS_RELAY" }
+    );
+
+    // 3. Simulate Civ 5 P2P Game Join packet (Friend -> Host:62056 / 0xf268)
+    let join_pkt = b"CIV5_P2P_GAME_CONNECT_SYNC_FRAME";
+    assert!(friend.send_unicast(host_ip, 62056, 62056, join_pkt));
+
+    let join_at_host = host_rx
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|_| "Host did not receive P2P game packet on port 62056")?;
+    if join_at_host.src_ip != friend_ip
+        || join_at_host.dst_port != 62056
+        || join_at_host.payload != join_pkt
+    {
+        host.shutdown();
+        friend.shutdown();
+        return Err(format!("Unexpected game packet at host: {join_at_host:?}"));
+    }
+    println!(
+        "[PASS] 3/3 Game UDP traffic       (Friend {friend_ip}:62056 -> Host :62056 via {})",
+        if join_at_host.via_p2p { "DIRECT_P2P" } else { "WS_RELAY" }
+    );
+
+    let hsnap = host.snapshot();
+    let fsnap = friend.snapshot();
+    println!("\n=== Live Tunnel Summary ===");
+    println!(
+        "  SimHost:   ip={} stun={:?} peers={:?} tx(p2p={},ws={}) rx(p2p={},ws={}) dedup_drops={}",
+        host_ip, hsnap.stun_addr, hsnap.peers, hsnap.tx_p2p, hsnap.tx_ws, hsnap.rx_p2p, hsnap.rx_ws, hsnap.dedup_drops
+    );
+    println!(
+        "  SimFriend: ip={} stun={:?} peers={:?} tx(p2p={},ws={}) rx(p2p={},ws={}) dedup_drops={}",
+        friend_ip, fsnap.stun_addr, fsnap.peers, fsnap.tx_p2p, fsnap.tx_ws, fsnap.rx_p2p, fsnap.rx_ws, fsnap.dedup_drops
+    );
+
+    host.shutdown();
+    friend.shutdown();
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn cmd_test_tunnel(_args: &[String]) -> Result<(), String> {
+    Err("test-tunnel is only supported on Windows (uses WinHTTP WebSockets)".into())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(cmd) = args.first().map(|s| s.as_str()) else {
@@ -799,6 +1065,7 @@ fn main() {
         "uninstall" => cmd_uninstall(rest),
         "host" => cmd_configure_mp(rest, "host"),
         "join" => cmd_configure_mp(rest, "join"),
+        "test-tunnel" => cmd_test_tunnel(rest),
         "analyze-crash" => cmd_analyze_crash(rest),
         "perf-report" => cmd_perf_report(rest),
         "scale-map" => cmd_scale_map(rest),

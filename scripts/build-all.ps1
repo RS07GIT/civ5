@@ -54,7 +54,11 @@ try {
     if (Test-Path "$RepoRoot\target\i686-pc-windows-msvc\release\msimg32.pdb") {
         Copy-Item "$RepoRoot\target\i686-pc-windows-msvc\release\msimg32.pdb" "$DistDir\msimg32.pdb" -Force
     }
-    Copy-Item "$RepoRoot\target\x86_64-pc-windows-gnu\release\civ5-relay.exe" "$DistDir\civ5-relay.exe" -Force
+    try {
+        Copy-Item "$RepoRoot\target\x86_64-pc-windows-gnu\release\civ5-relay.exe" "$DistDir\civ5-relay.exe" -Force
+    } catch {
+        Write-Warning "[build-all] Could not overwrite dist\civ5-relay.exe (currently running); fresh binary is at target\x86_64-pc-windows-gnu\release\civ5-relay.exe"
+    }
     Copy-Item "$RepoRoot\target\x86_64-pc-windows-gnu\release\civ5-cli.exe" "$DistDir\civ5-cli.exe" -Force
     Copy-Item "$RepoRoot\civ5-turbonet.example.toml" "$DistDir\civ5-turbonet.example.toml" -Force
     $earthMap = Join-Path $RepoRoot "assets\maps\Earth_Giant_2x_TurboNet.Civ5Map"

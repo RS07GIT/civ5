@@ -1,8 +1,11 @@
 use std::net::Ipv4Addr;
 
-/// Virtual private LAN subnet assigned to remote internet peers: 10.205.0.0/16.
-/// Civ 5 believes all remote players reside on this local LAN subnet.
+/// Virtual private LAN subnet assigned by legacy standalone `civ5-relay`: 10.205.0.0/16.
 pub const VIRTUAL_SUBNET_PREFIX: [u8; 2] = [10, 205];
+
+/// Virtual private LAN subnet assigned by the serverless AWS Lambda endpoint: 10.250.0.0/16.
+/// Matches `kw-lan-installer`'s AWS API Gateway WebSocket + Lambda architecture.
+pub const SERVERLESS_SUBNET_PREFIX: [u8; 2] = [10, 250];
 
 /// Convert a peer ID (1..=65000) to its deterministic virtual LAN IPv4 address.
 #[inline]
@@ -38,11 +41,20 @@ pub fn peer_id_from_virtual_ip(ip: Ipv4Addr) -> Option<u16> {
     Some(id)
 }
 
-/// True if the IPv4 address falls inside 10.205.0.0/16.
+/// True if the IPv4 address falls inside the serverless AWS Lambda virtual subnet (`10.250.0.0/16`).
+#[inline]
+pub fn is_serverless_virtual_ip(ip: Ipv4Addr) -> bool {
+    let o = ip.octets();
+    o[0] == SERVERLESS_SUBNET_PREFIX[0] && o[1] == SERVERLESS_SUBNET_PREFIX[1]
+}
+
+/// True if the IPv4 address falls inside either our serverless (`10.250.0.0/16`)
+/// or legacy relay (`10.205.0.0/16`) virtual LAN subnet.
 #[inline]
 pub fn is_virtual_lan_ip(ip: Ipv4Addr) -> bool {
     let o = ip.octets();
-    o[0] == VIRTUAL_SUBNET_PREFIX[0] && o[1] == VIRTUAL_SUBNET_PREFIX[1]
+    (o[0] == SERVERLESS_SUBNET_PREFIX[0] && o[1] == SERVERLESS_SUBNET_PREFIX[1])
+        || (o[0] == VIRTUAL_SUBNET_PREFIX[0] && o[1] == VIRTUAL_SUBNET_PREFIX[1])
 }
 
 /// True if the IPv4 address is a limited or subnet broadcast address.
@@ -50,6 +62,10 @@ pub fn is_virtual_lan_ip(ip: Ipv4Addr) -> bool {
 pub fn is_broadcast_ipv4(ip: Ipv4Addr) -> bool {
     let o = ip.octets();
     ip == Ipv4Addr::BROADCAST
+        || (o[0] == SERVERLESS_SUBNET_PREFIX[0]
+            && o[1] == SERVERLESS_SUBNET_PREFIX[1]
+            && o[2] == 255
+            && o[3] == 255)
         || (o[0] == VIRTUAL_SUBNET_PREFIX[0]
             && o[1] == VIRTUAL_SUBNET_PREFIX[1]
             && o[2] == 255
@@ -77,7 +93,12 @@ mod tests {
     fn broadcast_detection() {
         assert!(is_broadcast_ipv4(Ipv4Addr::BROADCAST));
         assert!(is_broadcast_ipv4(Ipv4Addr::new(10, 205, 255, 255)));
+        assert!(is_broadcast_ipv4(Ipv4Addr::new(10, 250, 255, 255)));
         assert!(is_broadcast_ipv4(Ipv4Addr::new(192, 168, 1, 255)));
         assert!(!is_broadcast_ipv4(Ipv4Addr::new(10, 205, 0, 2)));
+        assert!(!is_broadcast_ipv4(Ipv4Addr::new(10, 250, 0, 10)));
+        assert!(is_serverless_virtual_ip(Ipv4Addr::new(10, 250, 0, 10)));
+        assert!(is_virtual_lan_ip(Ipv4Addr::new(10, 250, 0, 10)));
+        assert!(!is_serverless_virtual_ip(Ipv4Addr::new(10, 205, 0, 1)));
     }
 }

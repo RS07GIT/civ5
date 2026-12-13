@@ -1,6 +1,17 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+/// Live AWS API Gateway WebSocket + ARM64 Rust Lambda endpoint (`eu-west-1`).
+/// Zero port forwarding, zero relay exe, direct STUN/UDP P2P with automatic WS relay fallback.
+pub const DEFAULT_SERVERLESS_URL: &str =
+    "wss://s2wxcyxkv5.execute-api.eu-west-1.amazonaws.com/prod";
+
+/// Default shared Civ 5 room name so two friends work out of the box with zero configuration.
+pub const DEFAULT_SERVERLESS_ROOM: &str = "civ5-turbonet-room";
+
+/// Public RFC 5389 STUN servers for direct P2P UDP hole punching.
+pub const DEFAULT_STUN_SERVERS: &str = "stun.l.google.com:19302,stun.cloudflare.com:3478";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct TurboNetConfig {
@@ -49,7 +60,14 @@ pub struct PerformanceConfig {
 #[serde(default)]
 pub struct MultiplayerConfig {
     pub enabled: bool,
+    /// Transport mode: "serverless" (AWS Lambda WS signaling + STUN/UDP P2P + automatic WS relay)
+    /// or "relay" (legacy standalone `civ5-relay.exe`).
     pub mode: String,
+    /// AWS API Gateway WebSocket URL for "serverless" mode (`wss://...`).
+    pub server_url: String,
+    /// Comma-separated RFC 5389 STUN servers (`host:port`) for direct P2P UDP hole punching.
+    pub stun_servers: String,
+    /// Legacy UDP relay server address (`host:port`) when `mode = "relay"`.
     pub relay_addr: String,
     pub room_code: String,
     pub room_password: String,
@@ -255,10 +273,12 @@ impl Default for PerformanceConfig {
 impl Default for MultiplayerConfig {
     fn default() -> Self {
         Self {
-            enabled: false,
-            mode: "relay".to_string(),
+            enabled: true,
+            mode: "serverless".to_string(),
+            server_url: DEFAULT_SERVERLESS_URL.to_string(),
+            stun_servers: DEFAULT_STUN_SERVERS.to_string(),
             relay_addr: "127.0.0.1:27055".to_string(),
-            room_code: "CIV5-DEFAULT".to_string(),
+            room_code: DEFAULT_SERVERLESS_ROOM.to_string(),
             room_password: String::new(),
             player_name: "Player".to_string(),
             fix_udp_connreset: true,
@@ -270,6 +290,17 @@ impl Default for MultiplayerConfig {
             lan_discovery_port_start: 62900,
             lan_discovery_port_end: 62999,
         }
+    }
+}
+
+impl MultiplayerConfig {
+    /// True if this config still matches the untouched v0.1.x disabled-relay default
+    /// and should be transparently upgraded to seamless serverless AWS Lambda mode.
+    pub fn is_legacy_v01_default(&self) -> bool {
+        !self.enabled
+            && self.mode.eq_ignore_ascii_case("relay")
+            && self.relay_addr == "127.0.0.1:27055"
+            && self.room_code == "CIV5-DEFAULT"
     }
 }
 
@@ -305,6 +336,10 @@ mod tests {
         let cfg: TurboNetConfig = toml::from_str(raw).expect("example toml must parse cleanly");
         assert!(cfg.general.enabled);
         assert!(cfg.crash_guard.write_minidump);
+        assert!(cfg.multiplayer.enabled);
+        assert_eq!(cfg.multiplayer.mode, "serverless");
+        assert_eq!(cfg.multiplayer.server_url, DEFAULT_SERVERLESS_URL);
+        assert_eq!(cfg.multiplayer.room_code, DEFAULT_SERVERLESS_ROOM);
         assert_eq!(cfg.multiplayer.lan_discovery_port_start, 62900);
         assert_eq!(cfg.multiplayer.lan_discovery_port_end, 62999);
         assert!(cfg.camera.enabled);
@@ -323,5 +358,28 @@ mod tests {
         assert!(lua.contains("TURBONET_HOST_PRESET"));
         assert!(lua.contains("total_major_slots = 43"));
         assert!(lua.contains("city_states = 20"));
+    }
+
+    #[test]
+    fn detects_legacy_v01_default_for_migration() {
+        let legacy_toml = r#"
+[multiplayer]
+enabled = false
+mode = "relay"
+relay_addr = "127.0.0.1:27055"
+room_code = "CIV5-DEFAULT"
+"#;
+        let legacy: TurboNetConfig = toml::from_str(legacy_toml).unwrap();
+        assert!(legacy.multiplayer.is_legacy_v01_default());
+
+        let custom_relay_toml = r#"
+[multiplayer]
+enabled = true
+mode = "relay"
+relay_addr = "203.0.113.10:27055"
+room_code = "MY-VPS"
+"#;
+        let custom: TurboNetConfig = toml::from_str(custom_relay_toml).unwrap();
+        assert!(!custom.multiplayer.is_legacy_v01_default());
     }
 }
