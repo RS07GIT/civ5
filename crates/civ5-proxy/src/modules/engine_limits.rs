@@ -145,6 +145,27 @@ std::arch::global_asm!(
     "2:",
     "mov esi, edi",
     "ret",
+    // Fixes vanilla Firaxis `W * W` typo in CvWorldView (`0x00C4FED0`, 0x8000-plot inline array):
+    // computes `min(W * H, 0x8000)` so wide maps (W > 181, e.g. 252x130) never overflow into
+    // `.bss` and zero out EventSystem pointers (`0x01893980..`, e.g. `MultiplayerGameLaunched`).
+    ".globl _turbonet_worldview_count_edx_ecx_thunk",
+    "_turbonet_worldview_count_edx_ecx_thunk:",
+    "mov edx, dword ptr [ecx + 0x44]",
+    "imul edx, dword ptr [ecx + 0x48]",
+    "cmp edx, 0x8000",
+    "jbe 1f",
+    "mov edx, 0x8000",
+    "1:",
+    "ret",
+    ".globl _turbonet_worldview_count_ecx_esi_thunk",
+    "_turbonet_worldview_count_ecx_esi_thunk:",
+    "mov ecx, dword ptr [esi + 0x44]",
+    "imul ecx, dword ptr [esi + 0x48]",
+    "cmp ecx, 0x8000",
+    "jbe 1f",
+    "mov ecx, 0x8000",
+    "1:",
+    "ret",
 );
 
 #[cfg(target_arch = "x86")]
@@ -153,6 +174,8 @@ extern "C" {
     fn turbonet_fluidfow_step_5ad44a_thunk();
     fn turbonet_fluidfow_guard_5aeef0();
     fn turbonet_dispatch_493bc9_thunk();
+    fn turbonet_worldview_count_edx_ecx_thunk();
+    fn turbonet_worldview_count_ecx_esi_thunk();
 }
 
 pub struct EngineLimitsModule;
@@ -336,6 +359,48 @@ impl HookModule for EngineLimitsModule {
                         "LIMITS",
                         "FUN_00493ba0 SerialEvent null-callback guard",
                     )?;
+
+                    // Fix all 3 vanilla Firaxis `W * W` buffer-overflow typos in CvWorldView
+                    // (`0x00C4FED0`, fixed 0x8000-tile x 0x188-byte inline array ending right
+                    // before EventSystem `0x01893980`). On maps with W > 181 (e.g. 252x130),
+                    // `W * W = 63,504 > 32,768` wrote 0 every 0x188 bytes across ~11.5 MB of
+                    // `.bss`, wiping EventSystem pointers including `MultiplayerGameLaunched`.
+                    let wv1_site = relocate_va(ctx.main_module, 0x005c_c4d0) as usize;
+                    let wv1_thunk = turbonet_worldview_count_edx_ecx_thunk as *const () as usize;
+                    let wv1_rel = ((wv1_thunk as isize) - ((wv1_site + 5) as isize)) as i32;
+                    let w1 = wv1_rel.to_le_bytes();
+                    patch_bytes_verified(
+                        ctx.main_module,
+                        0x005c_c4d0,
+                        &[0x8b, 0x51, 0x44, 0x0f, 0xaf, 0xd2],
+                        &[0xe8, w1[0], w1[1], w1[2], w1[3], 0x90],
+                        "LIMITS",
+                        "CvWorldView clear-all#1 W*W -> min(W*H, 0x8000) overflow fix",
+                    )?;
+
+                    for &(va, label) in &[
+                        (
+                            0x005c_c741usize,
+                            "FUN_005cc730 CvWorldView set-all-fog W*W -> min(W*H, 0x8000) overflow fix",
+                        ),
+                        (
+                            0x005d_2f83usize,
+                            "CvWorldView clear-all#2 W*W -> min(W*H, 0x8000) overflow fix",
+                        ),
+                    ] {
+                        let site = relocate_va(ctx.main_module, va) as usize;
+                        let thunk = turbonet_worldview_count_ecx_esi_thunk as *const () as usize;
+                        let rel = ((thunk as isize) - ((site + 5) as isize)) as i32;
+                        let rb = rel.to_le_bytes();
+                        patch_bytes_verified(
+                            ctx.main_module,
+                            va,
+                            &[0x8b, 0x4e, 0x44, 0x0f, 0xaf, 0xc9],
+                            &[0xe8, rb[0], rb[1], rb[2], rb[3], 0x90],
+                            "LIMITS",
+                            label,
+                        )?;
+                    }
                 }
 
                 logger::info(

@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "civ5-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "civ5-protocol",
  "serde",
@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "civ5-protocol"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "civ5-proxy"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "civ5-protocol",
  "serde",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "civ5-relay"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "civ5-protocol",
  "serde",
